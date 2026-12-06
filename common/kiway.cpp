@@ -52,7 +52,8 @@ std::array<int, KIWAY::FACE_T::KIWAY_FACE_COUNT>     KIWAY::m_kiface_version;
 
 
 KIWAY::KIWAY( int aCtlBits, wxFrame* aTop ):
-     m_ctl( aCtlBits ), m_top( nullptr ), m_blockingDialog( wxID_NONE ), m_local_history( nullptr )
+     m_ctl( aCtlBits ), m_top( nullptr ), m_blockingDialog( wxID_NONE ), m_local_history( nullptr ),
+     m_shell( nullptr )
 {
     m_local_history = new LOCAL_HISTORY();
     SetTop( aTop );     // hook player_destroy_handler() into aTop.

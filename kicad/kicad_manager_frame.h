@@ -37,6 +37,7 @@ class PROJECT_TREE;
 class PROJECT_TREE_PANE;
 class LOCAL_HISTORY_PANE;
 class UPDATE_MANAGER;
+class KICAD_SHELL;
 
 /**
  * The main KiCad project manager frame.  It is not a KIWAY_PLAYER.
@@ -54,6 +55,11 @@ public:
     bool canCloseWindow( wxCloseEvent& aCloseEvent ) override;
     void doCloseWindow() override;
     void OnSize( wxSizeEvent& event ) override;
+
+    bool ProcessEvent( wxEvent& aEvent ) override;
+
+    /// Single-window UI host; nullptr unless ADVANCED_CFG::m_SolidCraftUI is set.
+    KICAD_SHELL* GetShell() const { return m_shell.get(); }
 
     void UnarchiveFiles();
     void RestoreLocalHistory();
@@ -261,6 +267,10 @@ private:
     BITMAP_BUTTON*                          m_pcmButton;
     int                                     m_pcmUpdateCount;
     std::unique_ptr<UPDATE_MANAGER>         m_updateManager;
+
+    std::unique_ptr<KICAD_SHELL>            m_shell;    ///< single-window UI (kicad_shell.h)
+
+    friend class KICAD_SHELL;
 };
 
 

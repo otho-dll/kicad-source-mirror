@@ -38,6 +38,7 @@ struct KIFACE;
 class KIFACE_BASE;
 class TOOL_MANAGER;
 class KIWAY_MAIL_EVENT;
+class KIWAY_SHELL;
 
 class wxGUIEventLoop;
 class wxSocketServer;
@@ -176,7 +177,52 @@ public:
      */
     virtual void ExecuteRemoteCommand( const char* cmdline ){}
 
+#ifndef SWIG
+    /*
+     * Single-window UI (see kiway_shell.h).  When the frame is hosted, its window stays hidden
+     * and these calls are redirected to the shell page that displays its content.
+     */
+    bool Show( bool aShow = true ) override;
+    void Raise() override;
+    bool IsShown() const override;
+    bool IsShownOnScreen() const override;
+    bool IsActive() override;
+    void Iconize( bool aIconize = true ) override;
+    bool IsIconized() const override;
+    bool Enable( bool aEnable = true ) override;
+    void Maximize( bool aMaximize = true ) override;
+    void Restore() override;
+    void SetTitle( const wxString& aTitle ) override;
+    void SetMenuBar( wxMenuBar* aMenuBar ) override;
+    wxMenuBar* GetMenuBar() const override;
+    void SetFocus() override;
+
+    /**
+     * Fix the sizes of the fixed docked panes (toolbars, message panel) of a hosted frame and
+     * update its layout.
+     *
+     * @param aDpiChanged the shell DPI changed: recompute the pane sizes as the frame does on
+     *                    its own DPI change event (which a hosted frame does not receive).
+     */
+    void UpdateHostedLayout( bool aDpiChanged = false );
+
+    /// @return true if the content of this frame is displayed in the shell window.
+    bool IsHosted() const { return m_hostPage != nullptr; }
+
+    /// @return the shell page displaying this frame's content, or nullptr if not hosted.
+    wxWindow* GetHostPage() const { return m_hostPage; }
+#endif
+
 protected:
+#ifndef SWIG
+    void PositionStatusBar() override;
+
+    /// Move the content of this frame into a page of \a aShell.
+    void hostInShell( KIWAY_SHELL* aShell );
+
+    /// Forget the shell; called by the destructor.
+    void releaseFromShell();
+#endif
 
     /// Event handler, routes to derivative specific virtual #KiwayMailIn().
     void kiway_express( KIWAY_MAIL_EVENT& aEvent );
@@ -192,6 +238,13 @@ protected:
 
     wxSocketServer*             m_socketServer;
     std::vector<wxSocketBase*>  m_sockets;         /// Interprocess communication.
+
+    // Single-window UI (see kiway_shell.h)
+    bool            m_shellChecked;   // the shell was asked whether to host this frame
+    KIWAY_SHELL*    m_shell;          // set when this frame is hosted
+    wxWindow*       m_hostPage;       // shell page displaying the content; nullptr if not hosted
+    wxMenuBar*      m_hostedMenuBar;  // menu bar of a hosted frame (displayed by the shell)
+    bool            m_hostedShown;    // Show() state of a hosted frame
 
 #ifndef SWIG
     DECLARE_EVENT_TABLE()

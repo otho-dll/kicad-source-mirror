@@ -782,6 +782,7 @@ set( COMMON_SRCS
     inspectable.cpp
     kiface_base.cpp
     kiway_player.cpp
+    kiway_player_host.cpp
     lib_table_grid_tricks.cpp
     lib_table_notebook_panel.cpp
     lib_tree_model.cpp

@@ -131,6 +131,7 @@ class wxWindow;
 class PGM_BASE;
 class KIWAY;
 class KIWAY_PLAYER;
+class KIWAY_SHELL;
 class wxTopLevelWindow;
 class TOOL_ACTION;
 class JOB;
@@ -447,6 +448,15 @@ public:
     void SetTop( wxFrame* aTop );
     wxFrame* GetTop() { return m_top; }
 
+#ifndef SWIG
+    /**
+     * Register the window hosting the editors in the single-window UI (nullptr: none).
+     * See kiway_shell.h.
+     */
+    void SetShell( KIWAY_SHELL* aShell ) { m_shell = aShell; }
+    KIWAY_SHELL* GetShell() const { return m_shell; }
+#endif
+
     void OnKiCadExit();
 
     void OnKiwayEnd();
@@ -506,6 +516,8 @@ private:
     std::atomic<wxWindowID> m_playerFrameId[KIWAY_PLAYER_COUNT];
 
     LOCAL_HISTORY*  m_local_history;
+
+    KIWAY_SHELL*    m_shell;    // single-window UI host, see kiway_shell.h
 };
 
 

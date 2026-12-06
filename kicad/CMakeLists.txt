@@ -37,6 +37,7 @@ set( KICAD_SRCS
     import_proj.cpp
     import_project.cpp
     kicad_manager_frame.cpp
+    kicad_shell.cpp
     local_history_pane.cpp
     menubar.cpp
     project_template.cpp

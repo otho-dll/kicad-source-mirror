@@ -76,6 +76,15 @@ namespace KIPLATFORM
 
         void ReparentWindow( wxNonOwnedWindow* aWindow, wxTopLevelWindow* aParent );
 
+        /**
+         * Make a (not yet shown) top level window owned by \a aOwner and keep it off the
+         * taskbar, so that only \a aOwner has a taskbar entry.  Used by the single-window UI.
+         *
+         * @param aWindow is the window to change; must not have been shown yet.
+         * @param aOwner is the window that owns \a aWindow (it stays above it in z-order).
+         */
+        void SetTaskbarOwner( wxTopLevelWindow* aWindow, wxTopLevelWindow* aOwner );
+
         /*
          * An ugly hack to fix an issue on OSX: cmd+c closes the dialog instead of copying the
          * text if a button with wxID_CANCEL is used in a wxStdDialogButtonSizer created by

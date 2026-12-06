@@ -31,6 +31,7 @@
 #include <kiplatform/policy.h>
 #include <kiway.h>
 #include <local_history.h>
+#include "kicad_shell.h"
 #include <paths.h>
 #include <policy_keys.h>
 #include <tool/action_manager.h>
@@ -50,6 +51,13 @@
 
 void KICAD_MANAGER_FRAME::doReCreateMenuBar()
 {
+    // Single-window UI: the displayed menu bar belongs to an editor; rebuild ours on Home
+    if( m_shell && m_shell->IsEditorMode() )
+    {
+        m_shell->SetHomeMenuBarDirty();
+        return;
+    }
+
     KICAD_MANAGER_CONTROL* controlTool = m_toolManager->GetTool<KICAD_MANAGER_CONTROL>();
     // wxWidgets handles the Mac Application menu behind the scenes, but that means
     // we always have to start from scratch with a new wxMenuBar.

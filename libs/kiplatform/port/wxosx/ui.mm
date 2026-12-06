@@ -114,6 +114,12 @@ void KIPLATFORM::UI::ReparentWindow( wxNonOwnedWindow* aWindow, wxTopLevelWindow
 }
 
 
+void KIPLATFORM::UI::SetTaskbarOwner( wxTopLevelWindow* aWindow, wxTopLevelWindow* aOwner )
+{
+    // macOS has no per-window taskbar entries; the Dock shows one icon per application.
+}
+
+
 void KIPLATFORM::UI::ReparentModal( wxNonOwnedWindow* aWindow )
 {
     // Quietly return if no parent is found

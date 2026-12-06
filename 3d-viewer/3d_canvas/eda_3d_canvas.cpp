@@ -117,6 +117,8 @@ EDA_3D_CANVAS::EDA_3D_CANVAS( wxWindow* aParent, const wxGLAttributes& aGLAttrib
     m_redraw_trigger_timer( this, wxID_HIGHEST + 2 ),
     m_boardAdapter( aBoardAdapter )
 {
+    m_parentFrame = aParent;
+
     wxLogTrace( m_logTrace, wxT( "EDA_3D_CANVAS::EDA_3D_CANVAS" ) );
 
     m_editing_timeout_timer.SetOwner( this );
@@ -381,6 +383,21 @@ void EDA_3D_CANVAS::OnPaint( wxPaintEvent& aEvent )
 }
 
 
+bool EDA_3D_CANVAS::isEditorFrameShown() const
+{
+    // The window owning the canvas (m_parentFrame, not GetParent(): the canvas may be hosted
+    // in another window) and its parent, the board editor.
+    wxWindow* editor = m_parentFrame ? m_parentFrame->GetParent() : nullptr;
+
+    if( !editor )
+        return false;
+
+    // For a frame IsShownOnScreen() is IsShown(), except for a frame hosted in the single-window
+    // UI where it also means "its page is the displayed one".
+    return editor->IsTopLevel() ? editor->IsShown() : editor->IsShownOnScreen();
+}
+
+
 void EDA_3D_CANVAS::DoRePaint()
 {
     if( m_is_currently_painting.test_and_set() )
@@ -400,8 +417,11 @@ void EDA_3D_CANVAS::DoRePaint()
     // therefore with invalid board.
     // This is dependent of the platform.
     // Especially on OSX, but also on Windows, it frequently happens
-    if( !GetParent()->GetParent()->IsShownOnScreen() )
+    if( !isEditorFrameShown() )
+    {
+        m_is_currently_painting.clear();
         return; // The parent board editor frame is no more alive
+    }
 
     wxString            err_messages;
     INFOBAR_REPORTER    warningReporter( m_parentInfoBar );
@@ -645,7 +665,7 @@ void EDA_3D_CANVAS::RenderToFrameBuffer( unsigned char* buffer, int width, int h
 
     // Because the board to draw is handled by the parent viewer frame,
     // ensure this parent is still alive
-    if( !GetParent() || !GetParent()->GetParent() || !GetParent()->GetParent()->IsShownOnScreen() )
+    if( !isEditorFrameShown() )
     {
         m_is_currently_painting.clear();
         return;
@@ -1173,7 +1193,7 @@ void EDA_3D_CANVAS::OnLeftUp( wxMouseEvent& event )
         // We send a message (by ExpressMail) to the board and schematic editor, but only
         // if the manager of this canvas is a EDA_3D_VIEWER_FRAME, because only this
         // kind of frame has ExpressMail stuff
-        if( EDA_3D_VIEWER_FRAME* frame = dynamic_cast<EDA_3D_VIEWER_FRAME*>( GetParent() ) )
+        if( EDA_3D_VIEWER_FRAME* frame = dynamic_cast<EDA_3D_VIEWER_FRAME*>( m_parentFrame ) )
         {
             std::string command = "$SELECT: 0,";
 

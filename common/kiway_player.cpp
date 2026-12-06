@@ -58,13 +58,21 @@ KIWAY_PLAYER::KIWAY_PLAYER( KIWAY* aKiway, wxWindow* aParent, FRAME_T aFrameType
         m_modal_loop( nullptr ),
         m_modal_resultant_parent( nullptr ),
         m_modal_ret_val( false ),
-        m_socketServer( nullptr )
+        m_socketServer( nullptr ),
+        m_shellChecked( false ),
+        m_shell( nullptr ),
+        m_hostPage( nullptr ),
+        m_hostedMenuBar( nullptr ),
+        m_hostedShown( false )
 {
 }
 
 
 KIWAY_PLAYER::~KIWAY_PLAYER() throw()
 {
+    // Single-window UI: give the content page back to the shell, which deletes it.
+    releaseFromShell();
+
     // socket server must be destructed before we complete
     // destructing the frame or else we could crash
     // as the socket server holds a reference to this frame

@@ -94,6 +94,7 @@
 #endif
 
 #include "kicad_manager_frame.h"
+#include "kicad_shell.h"
 #include "settings/kicad_settings.h"
 
 #include <project/project_file.h>
@@ -273,6 +274,10 @@ KICAD_MANAGER_FRAME::KICAD_MANAGER_FRAME( wxWindow* parent, const wxString& titl
     // Now the actual m_projectTreePane size is set, give it a reasonable min width
     m_auimgr.GetPane( m_projectTreePane ).MinSize( defaultLeftWinWidth, FromDIP( 80 ) );
 
+    // Single-window UI: host the editors in this window
+    if( KICAD_SHELL::IsEnabled() )
+        m_shell = std::make_unique<KICAD_SHELL>( this );
+
 
     wxSizer* mainSizer = GetSizer();
 
@@ -308,6 +313,9 @@ KICAD_MANAGER_FRAME::KICAD_MANAGER_FRAME( wxWindow* parent, const wxString& titl
 
 KICAD_MANAGER_FRAME::~KICAD_MANAGER_FRAME()
 {
+    // The editors are closed by now; stop hosting before tearing down the frame
+    m_shell.reset();
+
     Unbind( wxEVT_CHAR, &TOOL_DISPATCHER::DispatchWxEvent, m_toolDispatcher );
     Unbind( wxEVT_CHAR_HOOK, &TOOL_DISPATCHER::DispatchWxEvent, m_toolDispatcher );
 
@@ -616,6 +624,19 @@ const SEARCH_STACK& KICAD_MANAGER_FRAME::sys_search()
 wxString KICAD_MANAGER_FRAME::help_name()
 {
     return PgmTop().GetHelpFileName();
+}
+
+
+bool KICAD_MANAGER_FRAME::ProcessEvent( wxEvent& aEvent )
+{
+    // Single-window UI: events of the displayed editor (hotkeys, its menu bar, its page) go to
+    // the editor frame, not to the project manager.
+    bool handled = false;
+
+    if( m_shell && m_shell->RouteEvent( aEvent, handled ) )
+        return handled;
+
+    return EDA_BASE_FRAME::ProcessEvent( aEvent );
 }
 
 
@@ -1330,6 +1351,10 @@ void KICAD_MANAGER_FRAME::LoadSettings( APP_SETTINGS_BASE* aCfg )
 
 void KICAD_MANAGER_FRAME::SaveSettings( APP_SETTINGS_BASE* aCfg )
 {
+    // Single-window UI: save the layout of the project manager as it is without it
+    if( m_shell )
+        m_shell->ApplyLayout( KICAD_SHELL::LAYOUT_ORIGINAL );
+
     EDA_BASE_FRAME::SaveSettings( aCfg );
 
     KICAD_SETTINGS* settings = dynamic_cast<KICAD_SETTINGS*>( aCfg );
@@ -1341,6 +1366,9 @@ void KICAD_MANAGER_FRAME::SaveSettings( APP_SETTINGS_BASE* aCfg )
 
     if( !m_isClosing )
         settings->m_OpenProjects = GetSettingsManager()->GetOpenProjects();
+
+    if( m_shell )
+        m_shell->ApplyLayout( m_shell->CurrentLayout() );
 }
 
 

@@ -228,6 +228,9 @@ public:
     void OnCloseWindow( wxCloseEvent& event );
 
 private:
+    /// @return true if the board editor owning the 3D viewer is still shown.
+    bool isEditorFrameShown() const;
+
     // The wxPaintEvent event. mainly calls DoRePaint()
     void OnPaint( wxPaintEvent& aEvent );
 
@@ -310,6 +313,8 @@ private:
     TOOL_DISPATCHER*       m_eventDispatcher = nullptr;
     wxStatusBar*           m_parentStatusBar = nullptr;         // Parent statusbar to report progress
     WX_INFOBAR*            m_parentInfoBar = nullptr;
+    wxWindow*              m_parentFrame = nullptr;             // Frame creating the canvas (GetParent()
+                                                                // differs when hosted in another window)
 
     wxGLContext*           m_glRC = nullptr;                    // Current OpenGL context
     bool                   m_is_opengl_initialized = false;

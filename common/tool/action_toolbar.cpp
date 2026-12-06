@@ -394,7 +394,7 @@ void ACTION_TOOLBAR::ApplyConfiguration( const TOOLBAR_CONFIGURATION& aConfig )
         case TOOLBAR_ITEM_TYPE::CONTROL:
         {
             // Add a custom control to the toolbar
-            EDA_BASE_FRAME* frame = static_cast<EDA_BASE_FRAME*>( GetParent() );
+            EDA_BASE_FRAME* frame = m_parent;   // not GetParent(): may be hosted in another window
             ACTION_TOOLBAR_CONTROL_FACTORY* factory = frame->GetCustomToolbarControlFactory( item.m_ControlName );
 
             if( !factory )

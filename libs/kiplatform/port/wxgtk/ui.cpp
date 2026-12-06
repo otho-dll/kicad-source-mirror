@@ -25,6 +25,7 @@
 #include <wx/dialog.h>
 #include <wx/nonownedwnd.h>
 #include <wx/settings.h>
+#include <wx/toplevel.h>
 #include <wx/window.h>
 #include <wx/log.h>
 
@@ -175,6 +176,22 @@ void KIPLATFORM::UI::ReparentModal( wxNonOwnedWindow* aWindow )
 void KIPLATFORM::UI::ReparentWindow( wxNonOwnedWindow* aWindow, wxTopLevelWindow* aParent )
 {
     // Not needed on this platform (only relevant for macOS child window ordering)
+}
+
+
+void KIPLATFORM::UI::SetTaskbarOwner( wxTopLevelWindow* aWindow, wxTopLevelWindow* aOwner )
+{
+    if( !aWindow || !aOwner )
+        return;
+
+    GtkWindow* window = GTK_WINDOW( aWindow->GetHandle() );
+    GtkWindow* owner = GTK_WINDOW( aOwner->GetHandle() );
+
+    if( window && owner )
+    {
+        gtk_window_set_transient_for( window, owner );
+        gtk_window_set_skip_taskbar_hint( window, TRUE );
+    }
 }
 
 

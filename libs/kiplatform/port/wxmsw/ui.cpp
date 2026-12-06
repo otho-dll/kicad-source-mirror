@@ -25,6 +25,7 @@
 #include <wx/cursor.h>
 #include <wx/dialog.h>
 #include <wx/nonownedwnd.h>
+#include <wx/toplevel.h>
 #include <wx/window.h>
 #include <wx/msw/registry.h>
 
@@ -73,7 +74,20 @@ bool KIPLATFORM::UI::IsWindowActive( wxWindow* aWindow )
 	    return false;
     }
 
-    return ( aWindow->GetHWND() == GetForegroundWindow() );
+    HWND hwnd = aWindow->GetHWND();
+    HWND foreground = GetForegroundWindow();
+
+    if( hwnd == foreground )
+        return true;
+
+    // A child window, or a hidden frame whose content is hosted in another window (single-window
+    // UI), is active when the top level window that shows it is.
+    if( !aWindow->IsTopLevel() )
+        hwnd = ::GetAncestor( hwnd, GA_ROOT );
+    else if( !::IsWindowVisible( hwnd ) )
+        hwnd = ::GetAncestor( hwnd, GA_ROOTOWNER );
+
+    return hwnd == foreground;
 }
 
 
@@ -92,6 +106,22 @@ void KIPLATFORM::UI::ReparentModal( wxNonOwnedWindow* aWindow )
 void KIPLATFORM::UI::ReparentWindow( wxNonOwnedWindow* aWindow, wxTopLevelWindow* aParent )
 {
     // Not needed on this platform (used only on macOS for child window ordering)
+}
+
+
+void KIPLATFORM::UI::SetTaskbarOwner( wxTopLevelWindow* aWindow, wxTopLevelWindow* aOwner )
+{
+    if( !aWindow || !aOwner )
+        return;
+
+    HWND hwnd = aWindow->GetHWND();
+
+    // An owned window gets no taskbar button unless it has WS_EX_APPWINDOW, which wxFrame
+    // always sets.  Change the owner and drop the style while the window is still hidden.
+    ::SetWindowLongPtr( hwnd, GWLP_HWNDPARENT, (LONG_PTR) aOwner->GetHWND() );
+
+    LONG_PTR exStyle = ::GetWindowLongPtr( hwnd, GWL_EXSTYLE );
+    ::SetWindowLongPtr( hwnd, GWL_EXSTYLE, exStyle & ~WS_EX_APPWINDOW );
 }
 
 
