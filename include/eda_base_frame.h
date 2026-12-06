@@ -652,7 +652,7 @@ protected:
     virtual void doReCreateMenuBar() {}
 
     /**
-     * Called before ( aBeforeSave true) and after saving the AUI layout, so a frame whose panes
+     * Called before (\a aBeforeSave true) and after saving the AUI layout, so a frame whose panes
      * are temporarily rearranged (single-window UI) saves its original layout.
      */
     virtual void prepareAuiLayoutSave( bool aBeforeSave ) {}
