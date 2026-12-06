@@ -27,11 +27,18 @@
 #include <kiway.h>
 #include <kiway_shell.h>
 #include <kiplatform/ui.h>
+#include <tool/action_toolbar.h>
 
 #include <wx/menu.h>
 #include <wx/panel.h>
 #include <wx/sizer.h>
 #include <wx/statusbr.h>
+#include <wx/weakref.h>
+
+
+// Changes of the panes of a hosted frame (m_hostedPaneChanges) other than a dock direction
+static const int HOSTED_CHANGE_HIDDEN = -1;   ///< the pane was shown
+static const int HOSTED_CHANGE_BORDER = -2;   ///< the pane had no border
 
 
 bool KIWAY_PLAYER::Show( bool aShow )
@@ -209,10 +216,138 @@ void KIWAY_PLAYER::SetFocus()
 }
 
 
+void KIWAY_PLAYER::applyHostedPaneLayout( bool aHosted )
+{
+    if( !aHosted )
+    {
+        for( const auto& [name, direction] : m_hostedPaneChanges )
+        {
+            wxAuiPaneInfo& pane = m_auimgr.GetPane( name );
+
+            if( !pane.IsOk() )
+                continue;
+
+            if( direction == HOSTED_CHANGE_HIDDEN )
+                pane.Show();
+            else if( direction == HOSTED_CHANGE_BORDER )
+                pane.PaneBorder( false );
+            else
+                pane.Direction( direction );
+        }
+
+        m_hostedPaneChanges.clear();
+        return;
+    }
+
+    // Recorded changes: a direction (>= 0) or one of the HOSTED_CHANGE_ codes
+    auto changed =
+            [&]( const wxString& aName, int aChange )
+            {
+                for( const auto& change : m_hostedPaneChanges )
+                {
+                    if( change.first == aName
+                        && ( aChange < 0 ? change.second == aChange : change.second >= 0 ) )
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            };
+
+    wxAuiPaneInfoArray& panes = m_auimgr.GetAllPanes();
+
+    for( size_t ii = 0; ii < panes.GetCount(); ii++ )
+    {
+        wxAuiPaneInfo& pane = panes.Item( ii );
+
+        if( !pane.window || pane.IsFloating() || pane.name.IsEmpty() )
+            continue;
+
+        if( pane.IsToolbar() )
+        {
+            if( pane.IsShown() )
+            {
+                // The ribbon and the navigation bar of the shell replace the toolbars; their controls
+                // (track width, via, layer, grid, zoom...) are mirrored there.
+                if( !changed( pane.name, HOSTED_CHANGE_HIDDEN ) )
+                    m_hostedPaneChanges.emplace_back( pane.name, HOSTED_CHANGE_HIDDEN );
+
+                pane.Hide();
+            }
+        }
+        else if( pane.name == wxS( "MsgPanel" ) )
+        {
+            // Its content is shown in the status row
+            if( pane.IsShown() )
+            {
+                if( !changed( pane.name, HOSTED_CHANGE_HIDDEN ) )
+                    m_hostedPaneChanges.emplace_back( pane.name, HOSTED_CHANGE_HIDDEN );
+
+                pane.Hide();
+            }
+        }
+        else
+        {
+            // Panels on the right side
+            if( pane.dock_direction == wxAUI_DOCK_LEFT )
+            {
+                if( !changed( pane.name, 0 ) )
+                    m_hostedPaneChanges.emplace_back( pane.name, pane.dock_direction );
+
+                pane.Direction( wxAUI_DOCK_RIGHT );
+            }
+
+            // Each panel and the canvas is a card of the shell's dock art (drawn in its border)
+            if( !pane.HasBorder() )
+            {
+                if( !changed( pane.name, HOSTED_CHANGE_BORDER ) )
+                    m_hostedPaneChanges.emplace_back( pane.name, HOSTED_CHANGE_BORDER );
+
+                pane.PaneBorder( true );
+            }
+        }
+    }
+}
+
+
+std::vector<wxWindow*> KIWAY_PLAYER::GetToolbarControls() const
+{
+    std::vector<wxWindow*> controls;
+
+    for( ACTION_TOOLBAR* toolbar : { m_tbTopMain, m_tbTopAux, m_tbLeft, m_tbRight } )
+    {
+        if( !toolbar )
+            continue;
+
+        for( size_t ii = 0; ii < toolbar->GetToolCount(); ++ii )
+        {
+            wxAuiToolBarItem* item = toolbar->FindToolByIndex( (int) ii );
+
+            if( item && item->GetWindow() )
+                controls.push_back( item->GetWindow() );
+        }
+    }
+
+    return controls;
+}
+
+
+void KIWAY_PLAYER::prepareAuiLayoutSave( bool aBeforeSave )
+{
+    // Save the frame's own layout, not the one of the single-window UI
+    if( IsHosted() )
+        applyHostedPaneLayout( !aBeforeSave );
+}
+
+
 void KIWAY_PLAYER::UpdateHostedLayout( bool aDpiChanged )
 {
     if( !IsHosted() )
         return;
+
+    // KiCad may have shown its toolbars again (e.g. after a toolbar settings change)
+    applyHostedPaneLayout( true );
 
     wxAuiPaneInfoArray& panes = m_auimgr.GetAllPanes();
 
@@ -289,8 +424,16 @@ void KIWAY_PLAYER::hostInShell( KIWAY_SHELL* aShell )
     wxBoxSizer* sizer = new wxBoxSizer( wxVERTICAL );
     sizer->Add( auiArea, 1, wxEXPAND );
 
+    // Status row: the status bar and the shell's status information
+    wxBoxSizer* statusRow = new wxBoxSizer( wxHORIZONTAL );
+
     if( statusBar )
-        sizer->Add( statusBar, 0, wxEXPAND );
+        statusRow->Add( statusBar, 1, wxEXPAND );
+
+    if( wxWindow* info = aShell->ShellCreateStatusInfo( this, page ) )
+        statusRow->Add( info, 0, wxEXPAND );
+
+    sizer->Add( statusRow, 0, wxEXPAND );
 
     page->SetSizer( sizer );
 
@@ -337,6 +480,34 @@ void KIWAY_PLAYER::hostInShell( KIWAY_SHELL* aShell )
               aEvent.Skip();
           } );
 
+    // wxFrame forgets its status bar when the bar is reparented (RemoveChild()); keep using it
+    // (status texts, field widths).  Set directly: SetStatusBar() would lay out this (emptied)
+    // frame.  PositionStatusBar() leaves the bar to the page.
+    if( statusBar && !EDA_BASE_FRAME::GetStatusBar() )
+        m_frameStatusBar = statusBar;
+
+    // The status bar belongs to the page: don't keep a dangling pointer if the page goes first
+    if( statusBar )
+    {
+        // Weak: the page (and the bar) may also be deleted after this frame
+        wxWeakRef<KIWAY_PLAYER> player( this );
+
+        statusBar->Bind( wxEVT_DESTROY,
+                         [player, statusBar]( wxWindowDestroyEvent& aEvent )
+                         {
+                             if( player && aEvent.GetEventObject() == statusBar
+                                 && player->m_frameStatusBar == statusBar )
+                             {
+                                 player->m_frameStatusBar = nullptr;
+                             }
+
+                             aEvent.Skip();
+                         } );
+    }
+
+    aShell->ShellPlayerHosted( this, page, auiArea );
+
+    onHostedChanged();
     UpdateHostedLayout();
 }
 
@@ -356,8 +527,9 @@ void KIWAY_PLAYER::releaseFromShell()
 
     m_auimgr.UnInit();
 
-    // The status bar lives in the page and is deleted with it.
-    SetStatusBar( nullptr );
+    // The status bar lives in the page and is deleted with it.  Not SetStatusBar( nullptr ): it
+    // lays out this frame, whose sizer may refer to windows already deleted.
+    m_frameStatusBar = nullptr;
 
     shell->ShellPlayerDestroyed( this, page );
 

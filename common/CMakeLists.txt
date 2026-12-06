@@ -189,6 +189,7 @@ set( KICOMMON_SRCS
     settings/nested_settings.cpp
     settings/parameters.cpp
     settings/settings_manager.cpp
+    settings/solidcraft_color_theme.cpp
 
     project/board_project_settings.cpp
     project/component_class_settings.cpp

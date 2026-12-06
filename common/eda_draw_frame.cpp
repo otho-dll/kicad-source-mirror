@@ -834,6 +834,10 @@ void EDA_DRAW_FRAME::updateStatusBarWidths()
         KIUI::GetTextSize(  _( "Constrain to H, V, 45" ), stsbar).x + spacer
     };
 
+    // Single-window UI: the fields from the left (the main status text is shown elsewhere)
+    if( IsHosted() )
+        dims[0] = 0;
+
     for( int idx = numLocalFields; idx < totalFields; ++idx )
         dims.emplace_back( stsbar->GetStatusWidth( idx ) );
 

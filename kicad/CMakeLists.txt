@@ -38,6 +38,14 @@ set( KICAD_SRCS
     import_project.cpp
     kicad_manager_frame.cpp
     kicad_shell.cpp
+    solidcraft_ribbon.cpp
+    solidcraft_ribbon_layouts.cpp
+    solidcraft_widgets.cpp
+    solidcraft_controls.cpp
+    solidcraft_home.cpp
+    solidcraft_menus.cpp
+    solidcraft_dock_art.cpp
+    solidcraft_theme.cpp
     local_history_pane.cpp
     menubar.cpp
     project_template.cpp

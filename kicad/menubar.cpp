@@ -51,13 +51,6 @@
 
 void KICAD_MANAGER_FRAME::doReCreateMenuBar()
 {
-    // Single-window UI: the displayed menu bar belongs to an editor; rebuild ours on Home
-    if( m_shell && m_shell->IsEditorMode() )
-    {
-        m_shell->SetHomeMenuBarDirty();
-        return;
-    }
-
     KICAD_MANAGER_CONTROL* controlTool = m_toolManager->GetTool<KICAD_MANAGER_CONTROL>();
     // wxWidgets handles the Mac Application menu behind the scenes, but that means
     // we always have to start from scratch with a new wxMenuBar.
@@ -266,6 +259,13 @@ void KICAD_MANAGER_FRAME::doReCreateMenuBar()
     menuBar->Append( toolsMenu, _( "&Tools" ) );
     menuBar->Append( prefsMenu, _( "&Preferences" ) );
     AddStandardHelpMenu( menuBar );
+
+    // Single-window UI: the shell owns the menu bar (displayed in its bar) and deletes the old one
+    if( m_shell )
+    {
+        m_shell->SetHomeMenuBar( menuBar );
+        return;
+    }
 
     SetMenuBar( menuBar );
     delete oldMenuBar;

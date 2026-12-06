@@ -58,6 +58,9 @@ public:
 
     bool ProcessEvent( wxEvent& aEvent ) override;
 
+    /// Single-window UI: the menu bar is not attached to the frame, the shell displays it.
+    wxMenuBar* GetMenuBar() const override;
+
     /// Single-window UI host; nullptr unless ADVANCED_CFG::m_SolidCraftUI is set.
     KICAD_SHELL* GetShell() const { return m_shell.get(); }
 

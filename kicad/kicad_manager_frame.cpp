@@ -640,6 +640,15 @@ bool KICAD_MANAGER_FRAME::ProcessEvent( wxEvent& aEvent )
 }
 
 
+wxMenuBar* KICAD_MANAGER_FRAME::GetMenuBar() const
+{
+    if( m_shell )
+        return m_shell->GetHomeMenuBar();
+
+    return EDA_BASE_FRAME::GetMenuBar();
+}
+
+
 void KICAD_MANAGER_FRAME::OnSize( wxSizeEvent& event )
 {
     if( m_auimgr.GetManagedWindow() )

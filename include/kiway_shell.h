@@ -49,6 +49,21 @@ public:
     /// Create the page that will receive the content of \a aPlayer.
     virtual wxWindow* ShellCreatePage( KIWAY_PLAYER* aPlayer ) = 0;
 
+    /**
+     * Create the window shown right of the status bar of \a aPage (optional).  The shell may
+     * also add its own controls to the page (e.g. over the canvas).
+     */
+    virtual wxWindow* ShellCreateStatusInfo( KIWAY_PLAYER* aPlayer, wxWindow* aPage )
+    {
+        return nullptr;
+    }
+
+    /**
+     * The content of \a aPlayer has been moved to \a aPage; its panes are laid out by the AUI
+     * manager of \a aAuiArea (the shell may change the look of the panes).
+     */
+    virtual void ShellPlayerHosted( KIWAY_PLAYER* aPlayer, wxWindow* aPage, wxWindow* aAuiArea ) {}
+
     /// Bring the page of a hosted player to the front (the player was shown or raised).
     virtual void ShellActivatePlayer( KIWAY_PLAYER* aPlayer ) = 0;
 

@@ -1258,6 +1258,8 @@ void EDA_BASE_FRAME::SaveWindowSettings( WINDOW_SETTINGS* aCfg )
     // Once this is fully implemented, wxAuiManager will be used to maintain
     // the persistence of the main frame and all it's managed windows and
     // all of the legacy frame persistence position code can be removed.
+    prepareAuiLayoutSave( true );
+
 #if wxCHECK_VERSION( 3, 3, 0 )
     {
         WX_AUI_JSON_SERIALIZER serializer( m_auimgr );
@@ -1274,6 +1276,8 @@ void EDA_BASE_FRAME::SaveWindowSettings( WINDOW_SETTINGS* aCfg )
     aCfg->perspective = m_auimgr.SavePerspective().ToStdString();
     aCfg->aui_state = nlohmann::json();
 #endif
+
+    prepareAuiLayoutSave( false );
 
     aCfg->mru_path = m_mruPath;
 }

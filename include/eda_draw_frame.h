@@ -399,6 +399,8 @@ public:
      */
     virtual void ClearMsgPanel();
 
+    EDA_MSG_PANEL* GetMessagePanel() const { return m_messagePanel; }
+
     /**
      * Clear the message panel and populates it with the contents of \a aList.
      *
@@ -560,6 +562,10 @@ protected:
     void setupUnits( APP_SETTINGS_BASE* aCfg );
 
     void updateStatusBarWidths();
+
+#ifndef SWIG
+    void onHostedChanged() override { updateStatusBarWidths(); }
+#endif
 
     std::vector<wxWindow*> findDialogs();
 

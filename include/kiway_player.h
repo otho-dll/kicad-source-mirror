@@ -206,6 +206,12 @@ public:
      */
     void UpdateHostedLayout( bool aDpiChanged = false );
 
+    /**
+     * @return the controls (choices, combo boxes, check boxes) of the toolbars of this frame,
+     *         which the single-window UI hides and shows elsewhere.
+     */
+    std::vector<wxWindow*> GetToolbarControls() const;
+
     /// @return true if the content of this frame is displayed in the shell window.
     bool IsHosted() const { return m_hostPage != nullptr; }
 
@@ -216,6 +222,16 @@ public:
 protected:
 #ifndef SWIG
     void PositionStatusBar() override;
+    void prepareAuiLayoutSave( bool aBeforeSave ) override;
+
+    /**
+     * Arrange the panes of a hosted frame for the single-window UI (\a aHosted true: toolbars
+     * hidden, panels on the right, aux toolbar at the bottom) or back to their own layout.
+     */
+    void applyHostedPaneLayout( bool aHosted );
+
+    /// Called when the frame has been hosted (its layout may depend on it).
+    virtual void onHostedChanged() {}
 
     /// Move the content of this frame into a page of \a aShell.
     void hostInShell( KIWAY_SHELL* aShell );
@@ -245,6 +261,11 @@ protected:
     wxWindow*       m_hostPage;       // shell page displaying the content; nullptr if not hosted
     wxMenuBar*      m_hostedMenuBar;  // menu bar of a hosted frame (displayed by the shell)
     bool            m_hostedShown;    // Show() state of a hosted frame
+#ifndef SWIG
+    // Panes rearranged by applyHostedPaneLayout(): name and original dock direction (-1: a
+    // toolbar that was hidden)
+    std::vector<std::pair<wxString, int>> m_hostedPaneChanges;
+#endif
 
 #ifndef SWIG
     DECLARE_EVENT_TABLE()

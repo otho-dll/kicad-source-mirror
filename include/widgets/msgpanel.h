@@ -105,6 +105,8 @@ public:
                    long style=wxTAB_TRAVERSAL, const wxString& name=wxPanelNameStr );
     ~EDA_MSG_PANEL();
 
+    const std::vector<MSG_PANEL_ITEM>& GetItems() const { return m_Items; }
+
     void OnPaint( wxPaintEvent& aEvent );
     void OnDPIChanged( wxDPIChangedEvent& aEvent );
     void OnSize( wxSizeEvent& aEvent );

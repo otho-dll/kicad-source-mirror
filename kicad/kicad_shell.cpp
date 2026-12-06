@@ -19,21 +19,32 @@
 
 #include "kicad_shell.h"
 #include "kicad_manager_frame.h"
+#include "solidcraft_ribbon.h"
+#include "solidcraft_widgets.h"
+#include "solidcraft_controls.h"
+#include "solidcraft_home.h"
+#include "solidcraft_menus.h"
+#include "solidcraft_dock_art.h"
 #include <tools/kicad_manager_actions.h>
 
 #include <algorithm>
+#include <functional>
+#include <memory>
 
 #include <advanced_config.h>
 #include <bitmaps.h>
+#include <eda_draw_frame.h>
 #include <kiway.h>
 #include <kiway_player.h>
 #include <tool/tool_manager.h>
 
 #include <wx/aui/framemanager.h>
+#include <wx/timer.h>
 #include <wx/control.h>
 #include <wx/dcbuffer.h>
 #include <wx/menu.h>
 #include <wx/panel.h>
+#include <wx/popupwin.h>
 #include <wx/simplebook.h>
 #include <wx/sizer.h>
 #include <wx/renderer.h>
@@ -44,196 +55,13 @@
 
 static const wxString WORKSPACE_BAR_PANE = wxS( "SolidCraftWorkspaceBar" );
 static const wxString EDITOR_BOOK_PANE = wxS( "SolidCraftEditors" );
+static const wxString HOME_PANE = wxS( "SolidCraftHome" );
 
 // Panes of the project manager (see KICAD_MANAGER_FRAME constructor)
 static const wxString TOOLBAR_PANE = wxS( "TopMainToolbar" );
 static const wxString PROJECT_TREE_PANE = wxS( "ProjectTree" );
 static const wxString LAUNCHERS_PANE = wxS( "Editors" );
 static const wxString HISTORY_PANE = wxS( "LocalHistory" );
-
-// Ids of the workspace popup menu; the menu handles its own events.
-static const int ID_WORKSPACE_FIRST = wxID_HIGHEST + 1;
-
-
-/**
- * Flat button of the workspace bar: bitmap, label and an optional drop-down arrow.
- *
- * Drawn by hand: the native button with a bitmap doesn't size itself to its label and shows
- * the focus/default state, which we don't want here.  Sends wxEVT_BUTTON when clicked.
- */
-class SHELL_BUTTON : public wxControl
-{
-public:
-    SHELL_BUTTON( wxWindow* aParent, const wxString& aLabel, bool aDropDown ) :
-            wxControl( aParent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE ),
-            m_dropDown( aDropDown ),
-            m_checked( false ),
-            m_hover( false ),
-            m_pressed( false )
-    {
-        SetBackgroundStyle( wxBG_STYLE_PAINT );
-        wxControl::SetLabel( aLabel );
-
-        Bind( wxEVT_PAINT, &SHELL_BUTTON::onPaint, this );
-
-        Bind( wxEVT_ENTER_WINDOW,
-              [this]( wxMouseEvent& aEvent )
-              {
-                  m_hover = true;
-                  Refresh();
-                  aEvent.Skip();
-              } );
-
-        Bind( wxEVT_LEAVE_WINDOW,
-              [this]( wxMouseEvent& aEvent )
-              {
-                  m_hover = false;
-                  m_pressed = false;
-                  Refresh();
-                  aEvent.Skip();
-              } );
-
-        auto onDown =
-                [this]( wxMouseEvent& aEvent )
-                {
-                    m_pressed = true;
-                    Refresh();
-                };
-
-        Bind( wxEVT_LEFT_DOWN, onDown );
-        Bind( wxEVT_LEFT_DCLICK, onDown );
-
-        Bind( wxEVT_LEFT_UP,
-              [this]( wxMouseEvent& aEvent )
-              {
-                  bool click = m_pressed && GetClientRect().Contains( aEvent.GetPosition() );
-
-                  m_pressed = false;
-                  Refresh();
-
-                  if( click )
-                  {
-                      wxCommandEvent event( wxEVT_BUTTON, GetId() );
-                      event.SetEventObject( this );
-                      ProcessWindowEvent( event );
-                  }
-              } );
-    }
-
-    void SetLabel( const wxString& aLabel ) override
-    {
-        wxControl::SetLabel( aLabel );
-        InvalidateBestSize();
-        Refresh();
-    }
-
-    void SetBitmap( const wxBitmapBundle& aBitmap )
-    {
-        m_bitmap = aBitmap;
-        InvalidateBestSize();
-        Refresh();
-    }
-
-    void SetChecked( bool aChecked )
-    {
-        if( m_checked != aChecked )
-        {
-            m_checked = aChecked;
-            Refresh();
-        }
-    }
-
-    bool AcceptsFocus() const override { return false; }
-
-protected:
-    wxSize DoGetBestSize() const override
-    {
-        wxSize bitmap = bitmapSize();
-        wxSize text = GetTextExtent( GetLabel() );
-        int    width = padding() + bitmap.x + text.x + padding();
-
-        if( bitmap.x )
-            width += gap();
-
-        if( m_dropDown )
-            width += gap() + arrowWidth();
-
-        return wxSize( width, std::max( bitmap.y, text.y ) + FromDIP( 8 ) );
-    }
-
-private:
-    int padding() const { return FromDIP( 6 ); }
-    int gap() const { return FromDIP( 6 ); }
-    int arrowWidth() const { return FromDIP( 10 ); }
-
-    wxSize bitmapSize() const
-    {
-        return m_bitmap.IsOk() ? m_bitmap.GetPreferredLogicalSizeFor( this ) : wxSize( 0, 0 );
-    }
-
-    static wxColour mix( const wxColour& aBase, const wxColour& aOther, double aRatio )
-    {
-        auto channel =
-                [&]( unsigned char a, unsigned char b )
-                {
-                    return (unsigned char) ( a + ( b - a ) * aRatio );
-                };
-
-        return wxColour( channel( aBase.Red(), aOther.Red() ),
-                         channel( aBase.Green(), aOther.Green() ),
-                         channel( aBase.Blue(), aOther.Blue() ) );
-    }
-
-    void onPaint( wxPaintEvent& aEvent )
-    {
-        wxAutoBufferedPaintDC dc( this );
-        wxRect                rect = GetClientRect();
-        wxColour              bg = GetParent()->GetBackgroundColour();
-        wxColour              accent = wxSystemSettings::GetColour( wxSYS_COLOUR_HIGHLIGHT );
-
-        dc.SetBackground( wxBrush( bg ) );
-        dc.Clear();
-
-        if( m_checked || m_pressed || m_hover )
-        {
-            double   ratio = m_pressed ? 0.45 : m_checked ? 0.30 : 0.15;
-            wxColour fill = mix( bg, accent, ratio );
-
-            dc.SetBrush( wxBrush( fill ) );
-            dc.SetPen( wxPen( m_checked ? mix( bg, accent, 0.7 ) : fill ) );
-            dc.DrawRoundedRectangle( rect, FromDIP( 3 ) );
-        }
-
-        int x = padding();
-
-        if( m_bitmap.IsOk() )
-        {
-            wxSize size = bitmapSize();
-
-            dc.DrawBitmap( m_bitmap.GetBitmapFor( this ), x, ( rect.height - size.y ) / 2, true );
-            x += size.x + gap();
-        }
-
-        wxSize text = GetTextExtent( GetLabel() );
-
-        dc.SetFont( GetFont() );
-        dc.SetTextForeground( IsEnabled() ? GetForegroundColour()
-                                          : wxSystemSettings::GetColour( wxSYS_COLOUR_GRAYTEXT ) );
-        dc.DrawText( GetLabel(), x, ( rect.height - text.y ) / 2 );
-
-        if( m_dropDown )
-        {
-            wxRect arrow( rect.width - padding() - arrowWidth(), 0, arrowWidth(), rect.height );
-            wxRendererNative::Get().DrawDropArrow( this, dc, arrow );
-        }
-    }
-
-    wxBitmapBundle m_bitmap;
-    bool           m_dropDown;
-    bool           m_checked;
-    bool           m_hover;
-    bool           m_pressed;
-};
 
 
 static wxString workspaceName( KICAD_SHELL::WORKSPACE aWorkspace )
@@ -264,35 +92,71 @@ static BITMAPS workspaceIcon( KICAD_SHELL::WORKSPACE aWorkspace )
 }
 
 
+/// Large icon of the Workspace button
+static wxBitmapBundle workspaceBitmap( KICAD_SHELL::WORKSPACE aWorkspace )
+{
+    switch( aWorkspace )
+    {
+    case KICAD_SHELL::WS_SCHEMATIC:        return KiBitmapBundle( BITMAPS::icon_eeschema_32 );
+    case KICAD_SHELL::WS_PCB:              return KiBitmapBundle( BITMAPS::icon_pcbnew_32 );
+    case KICAD_SHELL::WS_SYMBOL_EDITOR:    return KiBitmapBundle( BITMAPS::icon_libedit_32 );
+    case KICAD_SHELL::WS_FOOTPRINT_EDITOR: return KiBitmapBundle( BITMAPS::icon_modedit_32 );
+    default:                       return KiBitmapBundleDef( workspaceIcon( aWorkspace ), 32 );
+    }
+}
+
+
 KICAD_SHELL::KICAD_SHELL( KICAD_MANAGER_FRAME* aFrame ) :
         m_frame( aFrame ),
         m_workspaceBar( nullptr ),
         m_homeButton( nullptr ),
         m_workspaceButton( nullptr ),
+        m_ribbon( nullptr ),
+        m_quickBar( nullptr ),
+        m_settings( nullptr ),
+        m_home( nullptr ),
+        m_barCard( nullptr ),
+        m_topRow( nullptr ),
+        m_menuSizer( nullptr ),
+        m_colourTimer( nullptr ),
         m_book( nullptr ),
         m_active( nullptr ),
+        m_lastActive( nullptr ),
         m_lastWorkspace( WS_SCHEMATIC ),
         m_homeMenuBar( nullptr ),
-        m_homeMenuBarDirty( false ),
+        m_displayedMenuBar( nullptr ),
         m_historyPaneShown( false ),
         m_projectTreeShown( true ),
         m_layout( LAYOUT_ORIGINAL ),
         m_routing( false )
 {
+    // The menus are shown in the bar: take the menu bar off the frame
+    m_homeMenuBar = m_frame->wxFrame::GetMenuBar();
+
+    if( m_homeMenuBar )
+        m_frame->wxFrame::SetMenuBar( nullptr );
+
     buildWorkspaceBar();
 
     m_book = new wxSimplebook( m_frame, wxID_ANY );
 
     wxAuiManager& aui = m_frame->m_auimgr;
-    int           barHeight = m_workspaceBar->GetBestSize().y;
+    int           height = barHeight();
+
+    // The panes are separate cards with rounded corners on a darker background
+    aui.SetArtProvider( new SOLIDCRAFT_DOCK_ART() );
 
     aui.AddPane( m_workspaceBar, wxAuiPaneInfo().Name( WORKSPACE_BAR_PANE ).Top().Layer( 10 )
                                          .CaptionVisible( false ).PaneBorder( false )
                                          .Gripper( false ).Floatable( false ).Movable( false )
                                          .CloseButton( false ).Resizable( false ).DockFixed()
-                                         .BestSize( -1, barHeight ).MinSize( -1, barHeight ) );
+                                         .BestSize( -1, height ).MinSize( -1, height ) );
 
     aui.AddPane( m_book, wxAuiPaneInfo().Name( EDITOR_BOOK_PANE ).CenterPane()
+                                 .PaneBorder( false ).Hide() );
+
+    m_home = new HOME_PANEL( m_frame, m_frame );
+    aui.AddPane( m_home, wxAuiPaneInfo().Name( HOME_PANE ).CenterPane()
                                  .PaneBorder( false ).Hide() );
 
     m_historyPaneShown = aui.GetPane( HISTORY_PANE ).IsShown();
@@ -330,6 +194,7 @@ KICAD_SHELL::KICAD_SHELL( KICAD_MANAGER_FRAME* aFrame ) :
                        aEvent.Skip();
                    } );
 
+    displayMenuBar( m_homeMenuBar );
     updateWorkspaceButton();
 
     m_frame->Kiway().SetShell( this );
@@ -340,12 +205,20 @@ KICAD_SHELL::~KICAD_SHELL()
 {
     m_frame->Kiway().SetShell( nullptr );
 
+    if( m_colourTimer )
+    {
+        m_colourTimer->Stop();
+        delete m_colourTimer;
+    }
+
     wxASSERT_MSG( m_hosted.empty(), wxS( "Shell destroyed while editors are still hosted" ) );
 
     m_active = nullptr;
+    m_displayedMenuBar = nullptr;
 
+    // Give the menu bar back to the frame, which deletes it
     if( m_homeMenuBar )
-        displayMenuBar( m_homeMenuBar );
+        m_frame->wxFrame::SetMenuBar( m_homeMenuBar );
 }
 
 
@@ -358,40 +231,172 @@ bool KICAD_SHELL::IsEnabled()
 void KICAD_SHELL::buildWorkspaceBar()
 {
     m_workspaceBar = new wxPanel( m_frame, wxID_ANY );
+    m_workspaceBar->SetBackgroundColour( SolidCraftBaseColour() );
 
-    wxBoxSizer* sizer = new wxBoxSizer( wxHORIZONTAL );
-    int         margin = m_frame->FromDIP( 4 );
+    int margin = m_frame->FromDIP( 4 );
+    int gap = m_frame->FromDIP( SOLIDCRAFT_DOCK_ART::GAP );
 
-    // Highlighted while Home is displayed
-    m_homeButton = new SHELL_BUTTON( m_workspaceBar, _( "Home" ), false );
-    m_homeButton->SetBitmap( KiBitmapBundle( BITMAPS::icon_kicad_24 ) );
-    m_homeButton->SetToolTip( _( "Show the project manager" ) );
+    /*
+     * Cards on the background (the canvas colour in an editor):
+     *   [ Home (small)      ]  [ menus of the displayed editor, save/undo/redo           ]
+     *   [ Workspace (large) ]  [ ribbon of the displayed workspace, its toolbar settings ]
+     * On Home the right card has only the ribbon (no menus), vertically centered.
+     */
+    SOLIDCRAFT_CARD* homeCard = new SOLIDCRAFT_CARD( m_workspaceBar, wxEmptyString, 4 );
+    SOLIDCRAFT_CARD* workspaceCard = new SOLIDCRAFT_CARD( m_workspaceBar, wxEmptyString, 4 );
+    SOLIDCRAFT_CARD* rightCard = new SOLIDCRAFT_CARD( m_workspaceBar, wxEmptyString, 4 );
+    m_barCard = rightCard;
+
+    m_homeButton = new SHELL_BUTTON( homeCard, _( "Home" ), false );
+    m_homeButton->SetBitmap( KiBitmapBundle( BITMAPS::icon_kicad_16 ) );
+    m_homeButton->SetToolTip( _( "Show the start page and the project files" ) );
     m_homeButton->Bind( wxEVT_BUTTON, [this]( wxCommandEvent& ) { ShowHome(); } );
 
-    m_workspaceButton = new SHELL_BUTTON( m_workspaceBar, wxEmptyString, true );
+    m_workspaceButton = new SHELL_BUTTON( workspaceCard, wxEmptyString, true );
     m_workspaceButton->SetToolTip( _( "Switch workspace" ) );
     m_workspaceButton->Bind( wxEVT_BUTTON, &KICAD_SHELL::onWorkspaceButton, this );
 
-    // A fixed size fitting every workspace, so the bar doesn't move when switching
+    // A fixed width fitting every workspace, so the ribbon doesn't move when switching
     wxSize maxSize;
 
     for( int ws = 0; ws < WS_COUNT; ++ws )
     {
         m_workspaceButton->SetLabel( workspaceName( (WORKSPACE) ws ) );
-        m_workspaceButton->SetBitmap( KiBitmapBundle( workspaceIcon( (WORKSPACE) ws ) ) );
+        m_workspaceButton->SetBitmap( workspaceBitmap( (WORKSPACE) ws ) );
         maxSize.IncTo( m_workspaceButton->GetBestSize() );
     }
 
-    m_workspaceButton->SetMinSize( maxSize );
-    m_homeButton->SetMinSize( wxSize( -1, maxSize.y ) );
+    m_workspaceButton->SetMinSize( wxSize( maxSize.x + 2 * margin, -1 ) );
 
-    sizer->Add( m_homeButton, 0, wxALL | wxALIGN_CENTER_VERTICAL, margin );
-    sizer->Add( m_workspaceButton, 0, wxTOP | wxBOTTOM | wxRIGHT | wxALIGN_CENTER_VERTICAL,
-                margin );
+    homeCard->GetContentSizer()->Add( m_homeButton, 0, wxEXPAND );
+    workspaceCard->GetContentSizer()->Add( m_workspaceButton, 1, wxEXPAND );
+
+    wxBoxSizer* leftColumn = new wxBoxSizer( wxVERTICAL );
+    leftColumn->Add( homeCard, 0, wxEXPAND | wxBOTTOM, gap );
+    leftColumn->Add( workspaceCard, 1, wxEXPAND );
+
+    m_topRow = new wxBoxSizer( wxHORIZONTAL );
+    m_topRow->SetMinSize( wxSize( -1, m_homeButton->GetBestSize().y ) );
+
+    m_menuSizer = new wxBoxSizer( wxHORIZONTAL );
+    m_topRow->Add( m_menuSizer, 0, wxEXPAND );
+
+    m_quickBar = new SOLIDCRAFT_RIBBON( rightCard, RIBBON_STYLE::COMPACT );
+    m_topRow->Add( m_quickBar, 0, wxEXPAND | wxLEFT, margin );
+    m_topRow->AddStretchSpacer();
+
+    wxBoxSizer* ribbonRow = new wxBoxSizer( wxHORIZONTAL );
+
+    m_ribbon = new SOLIDCRAFT_RIBBON( rightCard, RIBBON_STYLE::LARGE );
+    ribbonRow->Add( m_ribbon, 0, wxEXPAND );
+
+    m_settings = new CONTROL_MIRROR_PANEL( rightCard, 2, _( "Settings" ) );
+    m_settings->Hide();
+    ribbonRow->Add( m_settings, 0, wxEXPAND );
+    ribbonRow->AddStretchSpacer();
+
+    wxSizer* right = rightCard->GetContentSizer();
+    right->AddStretchSpacer();
+    right->Add( m_topRow, 0, wxEXPAND | wxBOTTOM, margin );
+    right->Add( ribbonRow, 0, wxEXPAND );
+    right->AddStretchSpacer();
+
+    // The ribbon card as wide as its content: the background shows next to it.  Below the bar:
+    // the gap of the panes (their border) or the margin of the Home page.
+    wxBoxSizer* sizer = new wxBoxSizer( wxHORIZONTAL );
+    sizer->Add( leftColumn, 0, wxEXPAND | wxLEFT | wxTOP | wxBOTTOM, gap );
+    sizer->Add( rightCard, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP | wxBOTTOM, gap );
     sizer->AddStretchSpacer();
 
     m_workspaceBar->SetSizer( sizer );
     m_workspaceBar->Layout();
+
+    // Follows the colours of the displayed editor (canvas background, colour theme changes).
+    // Stopped and deleted by the destructor of the shell, which runs before the bar is destroyed
+    // (the frame deletes the shell, then its children).
+    m_colourTimer = new wxTimer( m_workspaceBar );
+    m_workspaceBar->Bind( wxEVT_TIMER, [this]( wxTimerEvent& ) { updateCanvasColours(); } );
+    m_colourTimer->Start( 1000 );
+}
+
+
+int KICAD_SHELL::barHeight() const
+{
+    // Constant: the height with the menu row (editors), whatever is displayed
+    int margin = m_frame->FromDIP( 4 );
+    int gap = m_frame->FromDIP( SOLIDCRAFT_DOCK_ART::GAP );
+    int pad = 2 * m_frame->FromDIP( 4 );
+    int home = pad + m_homeButton->GetBestSize().y;
+    int ribbon = std::max( m_ribbon->GetBestSize().y, m_workspaceButton->GetBestSize().y );
+
+    if( m_settings->IsShown() )
+        ribbon = std::max( ribbon, m_settings->GetBestSize().y );
+
+    int left = home + gap + pad + m_workspaceButton->GetBestSize().y;
+    int right = pad + m_homeButton->GetBestSize().y + margin + ribbon;
+
+    return gap + std::max( left, right ) + gap;
+}
+
+
+wxColour KICAD_SHELL::canvasColour( KIWAY_PLAYER* aPlayer ) const
+{
+    if( EDA_DRAW_FRAME* frame = dynamic_cast<EDA_DRAW_FRAME*>( aPlayer ) )
+        return frame->GetDrawBgColor().ToColour();
+
+    return SolidCraftBaseColour();
+}
+
+
+void KICAD_SHELL::updateCanvasColours()
+{
+    // The canvas of each editor is a card of its background colour (colour theme changes)
+    for( HOSTED& hosted : m_hosted )
+    {
+        wxAuiManager* aui = hosted.auiArea ? wxAuiManager::GetManager( hosted.auiArea ) : nullptr;
+        auto*         art = aui ? dynamic_cast<SOLIDCRAFT_DOCK_ART*>( aui->GetArtProvider() )
+                                : nullptr;
+        wxColour      colour = canvasColour( hosted.player );
+
+        if( !art || art->GetCenterColour() == colour )
+            continue;
+
+        art->SetCenterColour( colour );
+        hosted.auiArea->Refresh();
+    }
+}
+
+
+void KICAD_SHELL::ShellPlayerHosted( KIWAY_PLAYER* aPlayer, wxWindow* aPage, wxWindow* aAuiArea )
+{
+    HOSTED* hosted = findHosted( aPlayer );
+
+    if( !hosted )
+        return;
+
+    hosted->auiArea = aAuiArea;
+
+    // The canvas and the panes are rounded cards (see KIWAY_PLAYER::applyHostedPaneLayout()) on
+    // the neutral background, as the bar and the Home page.
+    if( wxAuiManager* aui = wxAuiManager::GetManager( aAuiArea ) )
+    {
+        SOLIDCRAFT_DOCK_ART* art = new SOLIDCRAFT_DOCK_ART();
+
+        art->SetCenterColour( canvasColour( aPlayer ) );
+        aui->SetArtProvider( art );
+
+        aPage->SetBackgroundColour( SolidCraftBaseColour() );
+        aAuiArea->SetBackgroundColour( SolidCraftBaseColour() );
+    }
+}
+
+
+EDA_BASE_FRAME* KICAD_SHELL::displayedFrame() const
+{
+    if( m_active )
+        return m_active;
+
+    return m_frame;
 }
 
 
@@ -401,42 +406,102 @@ void KICAD_SHELL::updateWorkspaceButton()
     WORKSPACE ws = m_active ? workspaceOf( m_active ) : m_lastWorkspace;
 
     m_workspaceButton->SetLabel( workspaceName( ws ) );
-    m_workspaceButton->SetBitmap( KiBitmapBundle( workspaceIcon( ws ) ) );
-    m_homeButton->SetChecked( m_active == nullptr );
+    m_workspaceButton->SetBitmap( workspaceBitmap( ws ) );
+
+    // The displayed one is highlighted
+    m_homeButton->SetAccent( m_active == nullptr );
+    m_workspaceButton->SetAccent( m_active != nullptr );
+
+    FRAME_T frameType = m_active ? m_active->GetFrameType() : KICAD_MAIN_FRAME_T;
+
+    m_ribbon->SetFrame( displayedFrame(), GetRibbonLayout( frameType ) );
+    m_quickBar->SetFrame( displayedFrame(), GetQuickBarLayout( frameType ) );
+    m_settings->SetPlayer( m_active );
+
+    // Home has no menus nor quick buttons: no empty row above the ribbon
+    m_barCard->GetContentSizer()->Show( m_topRow, m_active != nullptr );
+
+    int height = barHeight();
+
+    if( wxAuiPaneInfo& pane = m_frame->m_auimgr.GetPane( WORKSPACE_BAR_PANE );
+        pane.IsOk() && pane.best_size.y != height )
+    {
+        pane.BestSize( -1, height ).MinSize( -1, height );
+        m_frame->m_auimgr.Update();
+    }
+
+    updateCanvasColours();
 
     m_workspaceBar->Layout();
+    m_barCard->Layout();
 }
+
+
+/**
+ * Drop-down of the Workspace button: a button per workspace, of the size of the Workspace
+ * button.
+ */
+class WORKSPACE_POPUP : public wxPopupTransientWindow
+{
+public:
+    WORKSPACE_POPUP( wxWindow* aParent, const wxSize& aButtonSize, KICAD_SHELL::WORKSPACE aCurrent,
+                     std::function<void( KICAD_SHELL::WORKSPACE )> aOnChoice ) :
+            wxPopupTransientWindow( aParent, wxBORDER_SIMPLE )
+    {
+        SetBackgroundColour( SolidCraftCardColour() );
+
+        wxBoxSizer* sizer = new wxBoxSizer( wxVERTICAL );
+        int         margin = FromDIP( 2 );
+
+        for( int ws = 0; ws < KICAD_SHELL::WS_COUNT; ++ws )
+        {
+            KICAD_SHELL::WORKSPACE workspace = (KICAD_SHELL::WORKSPACE) ws;
+            SHELL_BUTTON*          button = new SHELL_BUTTON( this, workspaceName( workspace ),
+                                                              false );
+
+            button->SetBitmap( workspaceBitmap( workspace ) );
+            button->SetLeftAligned( true );
+            button->SetChecked( workspace == aCurrent );
+            button->SetMinSize( aButtonSize );
+
+            button->Bind( wxEVT_BUTTON,
+                          [this, workspace, aOnChoice]( wxCommandEvent& )
+                          {
+                              Dismiss();
+                              aOnChoice( workspace );
+                          } );
+
+            sizer->Add( button, 0, wxEXPAND | wxALL, margin );
+        }
+
+        SetSizerAndFit( sizer );
+    }
+
+protected:
+    void OnDismiss() override
+    {
+        // Deleted when idle (after the handler of the chosen button)
+        Destroy();
+    }
+};
 
 
 void KICAD_SHELL::onWorkspaceButton( wxCommandEvent& aEvent )
 {
-    wxMenu menu;
+    WORKSPACE current = m_active ? workspaceOf( m_active ) : m_lastWorkspace;
 
-    for( int ws = 0; ws < WS_COUNT; ++ws )
-    {
-        wxMenuItem* item = new wxMenuItem( &menu, ID_WORKSPACE_FIRST + ws,
-                                           workspaceName( (WORKSPACE) ws ) );
-        item->SetBitmap( KiBitmapBundle( workspaceIcon( (WORKSPACE) ws ) ) );
-        menu.Append( item );
-    }
+    WORKSPACE_POPUP* popup = new WORKSPACE_POPUP(
+            m_workspaceBar, m_workspaceButton->GetSize(), current,
+            [this]( WORKSPACE aWorkspace )
+            {
+                // After the popup is gone: opening an editor may take a while
+                m_frame->CallAfter( [this, aWorkspace]() { SwitchWorkspace( aWorkspace ); } );
+            } );
 
-    menu.Bind( wxEVT_MENU, &KICAD_SHELL::onWorkspaceMenu, this );
-
-    wxPoint pos = m_workspaceButton->GetPosition();
-    pos.y += m_workspaceButton->GetSize().y;
-    m_workspaceBar->PopupMenu( &menu, pos );
-}
-
-
-void KICAD_SHELL::onWorkspaceMenu( wxCommandEvent& aEvent )
-{
-    int ws = aEvent.GetId() - ID_WORKSPACE_FIRST;
-
-    if( ws >= 0 && ws < WS_COUNT )
-    {
-        // Run after the popup menu is gone: opening an editor may take a while
-        m_frame->CallAfter( [this, ws]() { SwitchWorkspace( (WORKSPACE) ws ); } );
-    }
+    // Over the button, the current workspace first
+    wxPoint pos = m_workspaceButton->GetScreenPosition();
+    popup->Position( pos, wxSize( 0, 0 ) );
+    popup->Popup();
 }
 
 
@@ -481,21 +546,36 @@ void KICAD_SHELL::ShowHome()
         return;
 
     sendActivate( m_active, false );
+    m_lastActive = m_active;
     m_active = nullptr;
 
     showLayout( LAYOUT_HOME );
-
     displayMenuBar( m_homeMenuBar );
-    m_homeMenuBar = nullptr;
-
-    if( m_homeMenuBarDirty )
-    {
-        m_homeMenuBarDirty = false;
-        m_frame->ReCreateMenuBar();
-    }
-
     m_frame->SetTitle( m_homeTitle );
     updateWorkspaceButton();
+    m_home->UpdateContent();
+}
+
+
+wxString KICAD_SHELL::LastEditorName() const
+{
+    if( !m_lastActive || !m_lastActive->IsShown() )
+        return wxEmptyString;
+
+    for( const HOSTED& hosted : m_hosted )
+    {
+        if( hosted.player == m_lastActive )
+            return workspaceName( workspaceOf( m_lastActive ) );
+    }
+
+    return wxEmptyString;
+}
+
+
+void KICAD_SHELL::ShowLastEditor()
+{
+    if( !LastEditorName().IsEmpty() )
+        ShellActivatePlayer( m_lastActive );
 }
 
 
@@ -511,14 +591,17 @@ void KICAD_SHELL::ApplyLayout( LAYOUT aLayout )
             };
 
     // Remember the state of the optional history pane (toggled by the user) when it is shown
-    if( CurrentLayout() != LAYOUT_EDITOR && aui.GetPane( HISTORY_PANE ).IsOk() )
+    if( CurrentLayout() == LAYOUT_ORIGINAL && aui.GetPane( HISTORY_PANE ).IsOk() )
         m_historyPaneShown = aui.GetPane( HISTORY_PANE ).IsShown();
 
     show( TOOLBAR_PANE, aLayout == LAYOUT_ORIGINAL );
+    // Home is a full page with its own side menu: no bar, no panes next to it
+    show( WORKSPACE_BAR_PANE, aLayout == LAYOUT_EDITOR );
     show( PROJECT_TREE_PANE, aLayout == LAYOUT_ORIGINAL && m_projectTreeShown );
-    show( LAUNCHERS_PANE, aLayout != LAYOUT_EDITOR );
-    show( HISTORY_PANE, aLayout != LAYOUT_EDITOR && m_historyPaneShown );
+    show( LAUNCHERS_PANE, aLayout == LAYOUT_ORIGINAL );
+    show( HISTORY_PANE, aLayout == LAYOUT_ORIGINAL && m_historyPaneShown );
     show( EDITOR_BOOK_PANE, aLayout == LAYOUT_EDITOR );
+    show( HOME_PANE, aLayout == LAYOUT_HOME );
 }
 
 
@@ -531,9 +614,9 @@ void KICAD_SHELL::showLayout( LAYOUT aLayout )
     ApplyLayout( aLayout );
     m_layout = aLayout;
 
-    // Editors have their own status bar on their page
+    // Editors have their own status bar on their page; Home has none
     if( wxStatusBar* statusBar = m_frame->GetStatusBar() )
-        statusBar->Show( aLayout != LAYOUT_EDITOR );
+        statusBar->Show( aLayout == LAYOUT_ORIGINAL );
 
     aui.Update();
     m_frame->SendSizeEvent();
@@ -543,9 +626,144 @@ void KICAD_SHELL::showLayout( LAYOUT aLayout )
 
 void KICAD_SHELL::displayMenuBar( wxMenuBar* aMenuBar )
 {
-    // wxFrame::SetMenuBar() detaches (without deleting) the displayed menu bar.
-    if( m_frame->wxFrame::GetMenuBar() != aMenuBar )
-        m_frame->wxFrame::SetMenuBar( aMenuBar );
+    m_displayedMenuBar = aMenuBar;
+    rebuildMenuButtons();
+}
+
+
+void KICAD_SHELL::SetHomeMenuBar( wxMenuBar* aMenuBar )
+{
+    wxMenuBar* old = m_homeMenuBar;
+
+    m_homeMenuBar = aMenuBar;
+
+    if( !m_active )
+        displayMenuBar( m_homeMenuBar );
+
+    delete old;
+
+    // The recent projects are in this menu bar
+    if( m_home )
+        m_home->UpdateContent();
+}
+
+
+std::set<int> KICAD_SHELL::barCommandIds() const
+{
+    std::set<int> ids;
+
+    if( !m_active )
+        return ids;
+
+    FRAME_T frameType = m_active->GetFrameType();
+
+    for( const RIBBON_LAYOUT_DEF* layout : { GetRibbonLayout( frameType ),
+                                             GetQuickBarLayout( frameType ),
+                                             GetViewBarLayout( frameType ) } )
+    {
+        std::set<int> layoutIds = SolidCraftLayoutIds( m_active, layout );
+        ids.insert( layoutIds.begin(), layoutIds.end() );
+    }
+
+    return ids;
+}
+
+
+void KICAD_SHELL::rebuildMenuButtons()
+{
+    m_workspaceBar->Freeze();
+
+    for( SHELL_BUTTON* button : m_menuButtons )
+        button->Destroy();
+
+    m_menuButtons.clear();
+    m_menuButtonIndices.clear();
+
+    // Home: every command of the manager menus is on the ribbon
+    if( m_displayedMenuBar && m_active )
+    {
+        std::set<int> exclude = barCommandIds();
+
+        for( size_t ii = 0; ii < m_displayedMenuBar->GetMenuCount(); ++ii )
+        {
+            wxMenu* menu = m_displayedMenuBar->GetMenu( ii );
+
+            // Only what isn't on the ribbon or the other bars
+            if( !SolidCraftMenuHasItems( menu, exclude ) )
+                continue;
+
+            // An unattached menu bar has no native menu to take the labels from: use the title
+            // stored by wxMenuBar::Append() (ACTION_MENU::GetTitle() hides it).
+            wxString label = wxStripMenuCodes( menu->wxMenuBase::GetTitle() );
+
+            if( label.IsEmpty() )
+                label = m_displayedMenuBar->GetMenuLabelText( ii );
+
+            if( label.IsEmpty() )
+                continue;
+
+            SHELL_BUTTON* button = new SHELL_BUTTON( m_barCard, label, false );
+            int           index = (int) ii;
+
+            button->Bind( wxEVT_BUTTON,
+                          [this, index]( wxCommandEvent& )
+                          {
+                              popupMenu( index );
+                          } );
+
+            m_menuSizer->Add( button, 0, wxEXPAND );
+            m_menuButtons.push_back( button );
+            m_menuButtonIndices.push_back( index );
+        }
+    }
+
+    m_workspaceBar->Layout();
+    m_barCard->Layout();
+    m_workspaceBar->Thaw();
+}
+
+
+void KICAD_SHELL::popupMenu( int aIndex )
+{
+    wxMenuBar*      menuBar = m_displayedMenuBar;
+    EDA_BASE_FRAME* frame = displayedFrame();
+    auto            it = std::find( m_menuButtonIndices.begin(), m_menuButtonIndices.end(), aIndex );
+
+    if( !menuBar || it == m_menuButtonIndices.end() || aIndex >= (int) menuBar->GetMenuCount() )
+        return;
+
+    SHELL_BUTTON* button = m_menuButtons[it - m_menuButtonIndices.begin()];
+
+    // The menu bar menus can't be popped up (they are attached to their menu bar): show a copy,
+    // without the commands of the bars.
+    wxMenu* copy = SolidCraftCopyMenu( menuBar->GetMenu( aIndex ), frame, barCommandIds() );
+
+    if( !copy || menuBar != m_displayedMenuBar )
+    {
+        delete copy;
+        return;
+    }
+
+    button->SetChecked( true );
+
+    int selected = SolidCraftPopupMenu( m_barCard,
+                                        wxPoint( button->GetPosition().x,
+                                                 button->GetPosition().y + button->GetSize().y ),
+                                        copy );
+
+    button->SetChecked( false );
+
+    if( selected == wxID_NONE )
+        return;
+
+    // Run it after the menu is gone (it may open a dialog, or rebuild the menu bar)
+    m_frame->CallAfter(
+            [this, frame, menuBar, selected]()
+            {
+                // The displayed editor may have changed meanwhile
+                if( frame == displayedFrame() && menuBar == m_displayedMenuBar )
+                    SolidCraftRunMenuItem( frame, selected );
+            } );
 }
 
 
@@ -691,12 +909,77 @@ wxWindow* KICAD_SHELL::ShellCreatePage( KIWAY_PLAYER* aPlayer )
     wxSize pageSize = m_frame->GetClientSize();
     pageSize.y -= m_workspaceBar->GetSize().y;
     page->SetSize( pageSize.x, std::max( pageSize.y, 1 ) );
-    m_hosted.push_back( { aPlayer, page } );
+    m_hosted.push_back( { aPlayer, page, nullptr } );
 
     if( !m_frame->IsIconized() )
         aPlayer->SetSize( m_frame->GetRect() );
 
     return page;
+}
+
+
+wxWindow* KICAD_SHELL::ShellCreateStatusInfo( KIWAY_PLAYER* aPlayer, wxWindow* aPage )
+{
+    createNavigationBar( aPlayer, aPage );
+
+    // The content of the (hidden) message panel, right of the status bar fields
+    EDA_DRAW_FRAME* drawFrame = dynamic_cast<EDA_DRAW_FRAME*>( aPlayer );
+
+    if( !drawFrame )
+        return nullptr;
+
+    STATUS_INFO* info = new STATUS_INFO( aPage, drawFrame );
+
+    if( wxStatusBar* statusBar = drawFrame->GetStatusBar() )
+        info->SetBackgroundColour( statusBar->GetBackgroundColour() );
+
+    return info;
+}
+
+
+void KICAD_SHELL::createNavigationBar( KIWAY_PLAYER* aPlayer, wxWindow* aPage )
+{
+    const RIBBON_LAYOUT_DEF* layout = GetViewBarLayout( aPlayer->GetFrameType() );
+    wxWindow*                canvas = aPlayer->GetToolCanvas();
+
+    if( !layout || !canvas )
+        return;
+
+    // Floats over the canvas, centered at its bottom.  A child of the canvas panel, above the
+    // GAL window which fills it.
+    SOLIDCRAFT_RIBBON* bar = new SOLIDCRAFT_RIBBON( canvas, RIBBON_STYLE::DROPDOWN, 24 );
+    bar->SetBackgroundColour( aPage->GetBackgroundColour() );
+    bar->SetForegroundColour( aPage->GetForegroundColour() );
+    bar->SetFrame( aPlayer, layout );
+
+    auto place =
+            [canvas, bar]()
+            {
+                wxSize size = bar->GetBestSize();
+                wxSize area = canvas->GetClientSize();
+
+                bar->SetSize( std::max( 0, ( area.x - size.x ) / 2 ),
+                              std::max( 0, area.y - size.y - canvas->FromDIP( 12 ) ),
+                              size.x, size.y );
+                bar->Raise();
+            };
+
+    canvas->Bind( wxEVT_SIZE,
+                  [place]( wxSizeEvent& aEvent )
+                  {
+                      place();
+                      aEvent.Skip();
+                  } );
+
+    // The GAL window may be recreated (backend switch) above the bar
+    bar->Bind( wxEVT_TIMER,
+               [place]( wxTimerEvent& aEvent )
+               {
+                   place();
+                   aEvent.Skip();
+               } );
+
+    place();
 }
 
 
@@ -717,7 +1000,6 @@ void KICAD_SHELL::ShellActivatePlayer( KIWAY_PLAYER* aPlayer )
         {
             // Leaving Home
             m_homeTitle = m_frame->GetTitle();
-            m_homeMenuBar = m_frame->wxFrame::GetMenuBar();
             showLayout( LAYOUT_EDITOR );
         }
 
@@ -757,13 +1039,15 @@ void KICAD_SHELL::ShellHidePlayer( KIWAY_PLAYER* aPlayer )
 
 void KICAD_SHELL::ShellPlayerDestroyed( KIWAY_PLAYER* aPlayer, wxWindow* aPage )
 {
+    if( m_lastActive == aPlayer )
+        m_lastActive = nullptr;
+
     if( m_active == aPlayer )
     {
         // The player is being destroyed: don't send it events any more
         m_active = nullptr;
         showLayout( LAYOUT_HOME );
         displayMenuBar( m_homeMenuBar );
-        m_homeMenuBar = nullptr;
         m_frame->SetTitle( m_homeTitle );
         updateWorkspaceButton();
     }

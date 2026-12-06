@@ -49,6 +49,8 @@
 #include <settings/common_settings.h>
 #include <settings/json_settings_internals.h>
 #include <settings/settings_manager.h>
+#include "solidcraft_color_theme.h"
+#include <advanced_config.h>
 #include <text_eval/text_eval_vcs.h>
 #include <wildcards_and_files_ext.h>
 #include <env_vars.h>
@@ -396,7 +398,20 @@ COLOR_SETTINGS* SETTINGS_MANAGER::GetMigratedColorSettings()
 void SETTINGS_MANAGER::registerBuiltinColorSettings()
 {
     for( COLOR_SETTINGS* settings : COLOR_SETTINGS::CreateBuiltinColorSettings() )
+    {
+        // Single-window UI: the Dracula theme is the default one; the KiCad default stays
+        // available under another name
+        if( ADVANCED_CFG::GetCfg().m_SolidCraftUI
+            && settings->GetFilename() == COLOR_SETTINGS::COLOR_BUILTIN_DEFAULT )
+        {
+            settings->SetFilename( SOLIDCRAFT_KICAD_DEFAULT_THEME );
+            m_color_settings[settings->GetFilename()] = RegisterSettings( settings, false );
+
+            settings = CreateSolidCraftColorTheme( COLOR_SETTINGS::COLOR_BUILTIN_DEFAULT );
+        }
+
         m_color_settings[settings->GetFilename()] = RegisterSettings( settings, false );
+    }
 }
 
 
