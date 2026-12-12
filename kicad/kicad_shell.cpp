@@ -36,6 +36,8 @@
 #include <eda_draw_frame.h>
 #include <kiway.h>
 #include <kiway_player.h>
+#include <layer_ids.h>
+#include <settings/color_settings.h>
 #include <tool/tool_manager.h>
 
 #include <wx/aui/framemanager.h>
@@ -128,7 +130,9 @@ KICAD_SHELL::KICAD_SHELL( KICAD_MANAGER_FRAME* aFrame ) :
         m_historyPaneShown( false ),
         m_projectTreeShown( true ),
         m_layout( LAYOUT_ORIGINAL ),
-        m_routing( false )
+        m_routing( false ),
+        m_closing( false ),
+        m_closeFrozen( false )
 {
     // The menus are shown in the bar: take the menu bar off the frame
     m_homeMenuBar = m_frame->wxFrame::GetMenuBar();
@@ -342,7 +346,18 @@ int KICAD_SHELL::barHeight() const
 wxColour KICAD_SHELL::canvasColour( KIWAY_PLAYER* aPlayer ) const
 {
     if( EDA_DRAW_FRAME* frame = dynamic_cast<EDA_DRAW_FRAME*>( aPlayer ) )
+    {
+        // The board editors don't set their draw background colour: the canvas has the
+        // background colour of the board theme
+        if( frame->IsType( FRAME_PCB_EDITOR ) || frame->IsType( FRAME_FOOTPRINT_EDITOR )
+                || frame->IsType( FRAME_FOOTPRINT_VIEWER ) )
+        {
+            if( COLOR_SETTINGS* settings = frame->GetColorSettings() )
+                return settings->GetColor( LAYER_PCB_BACKGROUND ).ToColour();
+        }
+
         return frame->GetDrawBgColor().ToColour();
+    }
 
     return SolidCraftBaseColour();
 }
@@ -992,6 +1007,13 @@ void KICAD_SHELL::ShellActivatePlayer( KIWAY_PLAYER* aPlayer )
 
     if( m_active != aPlayer )
     {
+        // Closing: another editor is displayed (e.g. to ask to save it), show it
+        if( m_closeFrozen )
+        {
+            m_closeFrozen = false;
+            m_frame->Thaw();
+        }
+
         if( m_active )
         {
             sendActivate( m_active, false );
@@ -1030,10 +1052,58 @@ void KICAD_SHELL::ShellActivatePlayer( KIWAY_PLAYER* aPlayer )
 }
 
 
+void KICAD_SHELL::BeginClose()
+{
+    m_closing = true;
+
+    // Keep the displayed editor on screen while the editors are closed (Home is not shown)
+    if( !m_closeFrozen && m_frame->IsShown() )
+    {
+        m_frame->Freeze();
+        m_closeFrozen = true;
+    }
+}
+
+
+void KICAD_SHELL::EndClose( bool aClosed )
+{
+    if( aClosed )
+    {
+        // The window is destroyed later (saving the settings takes a moment): it disappears now
+        m_frame->Hide();
+    }
+    else if( !m_active && m_layout == LAYOUT_EDITOR )
+    {
+        // The displayed editor was closed before the user cancelled
+        showLayout( LAYOUT_HOME );
+        m_home->UpdateContent();
+    }
+
+    if( m_closeFrozen )
+    {
+        m_closeFrozen = false;
+        m_frame->Thaw();
+    }
+
+    m_closing = aClosed;
+}
+
+
 void KICAD_SHELL::ShellHidePlayer( KIWAY_PLAYER* aPlayer )
 {
-    if( m_active == aPlayer )
-        ShowHome();
+    if( m_active != aPlayer )
+        return;
+
+    if( m_closing )
+    {
+        sendActivate( m_active, false );
+        m_active = nullptr;
+        displayMenuBar( m_homeMenuBar );
+        m_frame->SetTitle( m_homeTitle );
+        return;
+    }
+
+    ShowHome();
 }
 
 
@@ -1046,7 +1116,11 @@ void KICAD_SHELL::ShellPlayerDestroyed( KIWAY_PLAYER* aPlayer, wxWindow* aPage )
     {
         // The player is being destroyed: don't send it events any more
         m_active = nullptr;
-        showLayout( LAYOUT_HOME );
+
+        // Closing the window: Home is not shown (see BeginClose())
+        if( !m_closing )
+            showLayout( LAYOUT_HOME );
+
         displayMenuBar( m_homeMenuBar );
         m_frame->SetTitle( m_homeTitle );
         updateWorkspaceButton();

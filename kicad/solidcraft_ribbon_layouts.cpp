@@ -28,8 +28,15 @@
 
 #include <id.h>
 
+#include <map>
+
 #include <wx/defs.h>
 #include <wx/translation.h>
+
+
+#ifdef DEBUG
+static void checkDuplicateActions();
+#endif
 
 
 /*
@@ -108,9 +115,7 @@ static RIBBON_LAYOUT_DEF schematicLayout()
             "eeschema.InteractiveDrawing.placeDesignBlock",
             "eeschema.EditorControl.importGraphics" } },
         { _( "Edit" ),
-          { { "common.Interactive.undo", _( "Undo" ) },
-            { "common.Interactive.redo", _( "Redo" ) },
-            { "eeschema.InteractiveEdit.rotateCCW", _( "Rotate" ) },
+          { { "eeschema.InteractiveEdit.rotateCCW", _( "Rotate" ) },
             { "eeschema.InteractiveEdit.mirrorV", _( "Mirror" ) },
             { "common.Interactive.deleteTool", _( "Delete" ) } },
           { "eeschema.InteractiveEdit.rotateCW", "eeschema.InteractiveEdit.mirrorH",
@@ -144,14 +149,10 @@ static RIBBON_LAYOUT_DEF schematicLayout()
           { "common.Control.print", "common.Control.pageSettings",
             "eeschema.EditorControl.schematicSetup", "eeschema.EditorControl.showPcbNew" } },
         { _( "View" ),
-          { { "common.Control.zoomFitScreen", _( "Fit" ) },
-            { "eeschema.EditorTool.showHierarchy", _( "Hierarchy" ) },
-            { "common.Control.showProperties", _( "Properties" ) } },
-          { "common.Control.zoomFitObjects", "common.Control.zoomInCenter",
-            "common.Control.zoomOutCenter", "common.Control.zoomTool",
-            "common.Control.zoomRedraw", "eeschema.NavigateTool.back",
-            "eeschema.NavigateTool.up", "eeschema.NavigateTool.forward",
-            "eeschema.EditorControl.showHiddenPins",
+          { { "eeschema.NavigateTool.back", _( "Back" ) },
+            { "eeschema.NavigateTool.up", _( "Up" ) },
+            { "eeschema.NavigateTool.forward", _( "Forward" ) } },
+          { "common.Control.zoomRedraw",
             "eeschema.SchDesignBlockControl.showDesignBlockPanel" } },
     };
 }
@@ -189,9 +190,7 @@ static RIBBON_LAYOUT_DEF pcbLayout()
           { "pcbnew.InteractiveDrawing.zoneCutout", "pcbnew.ZoneFiller.zoneFill",
             "pcbnew.ZoneFiller.zoneUnfill", "pcbnew.ZoneFiller.zoneUnfillAll" } },
         { _( "Edit" ),
-          { { "common.Interactive.undo", _( "Undo" ) },
-            { "common.Interactive.redo", _( "Redo" ) },
-            { "pcbnew.InteractiveEdit.rotateCcw", _( "Rotate" ) },
+          { { "pcbnew.InteractiveEdit.rotateCcw", _( "Rotate" ) },
             { "pcbnew.InteractiveEdit.flip", _( "Flip" ) },
             { "common.Interactive.deleteTool", _( "Delete" ) } },
           { "pcbnew.InteractiveEdit.rotateCw", "pcbnew.InteractiveEdit.mirrorHoriontally",
@@ -221,16 +220,10 @@ static RIBBON_LAYOUT_DEF pcbLayout()
             "pcbnew.EditorControl.boardSetup", "common.Control.updatePcbFromSchematic",
             "common.Control.updateSchematicFromPCB" } },
         { _( "View" ),
-          { { "common.Control.zoomFitScreen", _( "Fit" ) },
-            { "common.Control.show3DViewer", _( "3D" ) },
-            { "pcbnew.Control.showLayersManager", _( "Layers" ) },
-            { "common.Control.showProperties", _( "Properties" ) } },
-          { "common.Control.zoomFitObjects", "common.Control.zoomInCenter",
-            "common.Control.zoomOutCenter", "common.Control.zoomTool",
-            "common.Control.zoomRedraw", "pcbnew.Control.showRatsnest",
-            "pcbnew.Control.ratsnestLineMode", "pcbnew.Control.trackDisplayMode",
-            "pcbnew.Control.zoneDisplayToggle", "pcbnew.Control.flipBoard",
-            "common.Control.highContrastMode", "pcbnew.PcbDesignBlockControl.showDesignBlockPanel" } },
+          { { "common.Control.show3DViewer", _( "3D" ) },
+            { "pcbnew.Control.flipBoard", _( "Flip" ) } },
+          { "common.Control.zoomRedraw", "pcbnew.Control.zoneDisplayToggle",
+            "pcbnew.PcbDesignBlockControl.showDesignBlockPanel" } },
     };
 }
 
@@ -240,10 +233,10 @@ static RIBBON_LAYOUT_DEF symbolEditorLayout()
     return {
         { _( "Symbol" ),
           { { "eeschema.SymbolLibraryControl.newSymbol", _( "New" ) },
-            { "common.Control.save", _( "Save" ) },
+            { "common.Control.saveAll", _( "Save All" ) },
             { "eeschema.InteractiveEdit.symbolProperties", _( "Properties" ) },
             { "eeschema.InteractiveEdit.pinTable", _( "Pin Table" ) } },
-          { "common.Control.saveAll", "eeschema.SymbolLibraryControl.saveSymbolAs",
+          { "eeschema.SymbolLibraryControl.saveSymbolAs",
             "eeschema.SymbolLibraryControl.saveSymbolCopyAs",
             "eeschema.SymbolLibraryControl.importSymbol",
             "eeschema.SymbolLibraryControl.exportSymbol",
@@ -258,9 +251,7 @@ static RIBBON_LAYOUT_DEF symbolEditorLayout()
             "eeschema.InteractiveDrawing.drawBezier", "eeschema.SymbolDrawing.drawSymbolPolygon",
             "eeschema.SymbolDrawing.placeSymbolAnchor" } },
         { _( "Edit" ),
-          { { "common.Interactive.undo", _( "Undo" ) },
-            { "common.Interactive.redo", _( "Redo" ) },
-            { "eeschema.InteractiveEdit.rotateCCW", _( "Rotate" ) },
+          { { "eeschema.InteractiveEdit.rotateCCW", _( "Rotate" ) },
             { "eeschema.InteractiveEdit.mirrorV", _( "Mirror" ) },
             { "common.Interactive.deleteTool", _( "Delete" ) } },
           { "eeschema.InteractiveEdit.rotateCW", "eeschema.InteractiveEdit.mirrorH",
@@ -269,13 +260,7 @@ static RIBBON_LAYOUT_DEF symbolEditorLayout()
             "common.Interactive.find", "common.Interactive.findAndReplace" } },
         { _( "Inspect" ),
           { { "eeschema.InspectionTool.checkSymbol", _( "Check" ) } },
-          { "eeschema.SymbolLibraryControl.showElectricalTypes",
-            "eeschema.SymbolLibraryControl.showPinNumbers" } },
-        { _( "View" ),
-          { { "common.Control.zoomFitScreen", _( "Fit" ) },
-            { "common.Control.showProperties", _( "Properties" ) } },
-          { "common.Control.zoomInCenter", "common.Control.zoomOutCenter",
-            "common.Control.zoomTool", "common.Control.zoomRedraw" } },
+          { "eeschema.SymbolLibraryControl.showPinNumbers", "common.Control.zoomRedraw" } },
     };
 }
 
@@ -285,7 +270,6 @@ static RIBBON_LAYOUT_DEF footprintEditorLayout()
     return {
         { _( "Footprint" ),
           { { "pcbnew.ModuleEditor.newFootprint", _( "New" ) },
-            { "common.Control.save", _( "Save" ) },
             { "pcbnew.ModuleEditor.footprintProperties", _( "Properties" ) },
             { "pcbnew.ModuleEditor.padTable", _( "Pad Table" ) } },
           { "pcbnew.ModuleEditor.createFootprint", "pcbnew.ModuleEditor.importFootprint",
@@ -308,9 +292,7 @@ static RIBBON_LAYOUT_DEF footprintEditorLayout()
             "pcbnew.InteractiveDrawing.placeReferenceImage", "pcbnew.InteractiveDrawing.placePoint",
             "pcbnew.InteractiveDrawing.setAnchor", "common.Control.gridSetOrigin" } },
         { _( "Edit" ),
-          { { "common.Interactive.undo", _( "Undo" ) },
-            { "common.Interactive.redo", _( "Redo" ) },
-            { "pcbnew.InteractiveEdit.rotateCcw", _( "Rotate" ) },
+          { { "pcbnew.InteractiveEdit.rotateCcw", _( "Rotate" ) },
             { "pcbnew.InteractiveEdit.mirrorHoriontally", _( "Mirror" ) },
             { "common.Interactive.deleteTool", _( "Delete" ) } },
           { "pcbnew.InteractiveEdit.rotateCw", "pcbnew.InteractiveEdit.mirrorVertically",
@@ -324,13 +306,8 @@ static RIBBON_LAYOUT_DEF footprintEditorLayout()
             { "common.Interactive.measureTool", _( "Measure" ) } },
           { "pcbnew.ModuleEditor.repairFootprint", "pcbnew.GlobalEdit.cleanupGraphics" } },
         { _( "View" ),
-          { { "common.Control.zoomFitScreen", _( "Fit" ) },
-            { "common.Control.show3DViewer", _( "3D" ) },
-            { "pcbnew.Control.showLayersManager", _( "Layers" ) },
-            { "common.Control.showProperties", _( "Properties" ) } },
-          { "common.Control.zoomInCenter", "common.Control.zoomOutCenter",
-            "common.Control.zoomTool", "common.Control.zoomRedraw",
-            "pcbnew.Control.showPadNumbers", "common.Control.highContrastMode" } },
+          { { "common.Control.show3DViewer", _( "3D" ) } },
+          { "common.Control.zoomRedraw", "pcbnew.Control.showPadNumbers" } },
     };
 }
 
@@ -378,6 +355,16 @@ const RIBBON_LAYOUT_DEF* GetRibbonLayout( FRAME_T aFrameType )
     static const RIBBON_LAYOUT_DEF s_symbolEditor = symbolEditorLayout();
     static const RIBBON_LAYOUT_DEF s_footprintEditor = footprintEditorLayout();
     static const RIBBON_LAYOUT_DEF s_viewer3D = viewer3DLayout();
+
+#ifdef DEBUG
+    static bool s_checked = false;
+
+    if( !s_checked )
+    {
+        s_checked = true;
+        checkDuplicateActions();
+    }
+#endif
 
     switch( aFrameType )
     {
@@ -453,10 +440,7 @@ const RIBBON_LAYOUT_DEF* GetViewBarLayout( FRAME_T aFrameType )
         navGroup( _( "Line Mode" ), { "eeschema.EditorControl.lineModeFree",
                                       "eeschema.EditorControl.lineModeOrthonal",
                                       "eeschema.EditorControl.lineMode45" }, 0, true ),
-        navGroup( _( "Display" ), { "eeschema.EditorControl.showHiddenPins",
-                                    "eeschema.EditorControl.annotateAutomatically",
-                                    "common.Interactive.selectSetRect",
-                                    "common.Interactive.selectSetLasso" } ),
+        navGroup( _( "Display" ), { "eeschema.EditorControl.showHiddenPins" } ),
         navGroup( _( "Panels" ), { "eeschema.EditorTool.showHierarchy",
                                    "common.Control.showProperties" } ),
     } );
@@ -519,3 +503,45 @@ const RIBBON_LAYOUT_DEF* GetQuickBarLayout( FRAME_T aFrameType )
     // The project manager has none of these
     return aFrameType == KICAD_MAIN_FRAME_T ? nullptr : &s_quick;
 }
+
+
+#ifdef DEBUG
+/**
+ * Each action is on one button only: in the quick bar, the ribbon (group menus included) or the
+ * navigation bar of an editor.
+ */
+static void checkDuplicateActions()
+{
+    for( FRAME_T frameType : { KICAD_MAIN_FRAME_T, FRAME_SCH, FRAME_PCB_EDITOR,
+                               FRAME_SCH_SYMBOL_EDITOR, FRAME_FOOTPRINT_EDITOR,
+                               FRAME_PCB_DISPLAY3D } )
+    {
+        std::map<std::string, int> count;
+
+        for( const RIBBON_LAYOUT_DEF* layout : { GetQuickBarLayout( frameType ),
+                                                 GetRibbonLayout( frameType ),
+                                                 GetViewBarLayout( frameType ) } )
+        {
+            if( !layout )
+                continue;
+
+            for( const RIBBON_GROUP_DEF& group : *layout )
+            {
+                for( const RIBBON_ITEM_DEF& item : group.items )
+                    count[item.action]++;
+
+                for( const std::string& action : group.more )
+                    count[action]++;
+            }
+        }
+
+        for( const auto& [action, n] : count )
+        {
+            if( n > 1 )
+                wxFAIL_MSG( wxString::Format( wxS( "SolidCraft UI: action %s is on %d buttons "
+                                                   "(frame type %d)" ),
+                                              action, n, (int) frameType ) );
+        }
+    }
+}
+#endif

@@ -729,9 +729,19 @@ bool KICAD_MANAGER_FRAME::canCloseWindow( wxCloseEvent& aEvent )
         }
     }
 
+    // Single-window UI: closing editors must not switch the window to Home
+    if( m_shell )
+        m_shell->BeginClose();
+
     // CloseProject will recursively ask all the open editors if they need to save changes.
     // If any of them cancel then we need to cancel closing the KICAD_MANAGER_FRAME.
-    if( CloseProject( true ) )
+    bool closed = CloseProject( true );
+
+    // Closed: EndClose() in doCloseWindow(), after the window settings are saved
+    if( m_shell && !closed )
+        m_shell->EndClose( false );
+
+    if( closed )
     {
         // Don't propagate event to frames which have already been closed
         aEvent.StopPropagation();
@@ -765,6 +775,9 @@ void KICAD_MANAGER_FRAME::doCloseWindow()
         return;
     }
 #endif
+
+    if( m_shell )
+        m_shell->EndClose( true );
 
     m_projectTreePane->Show( false );
     Pgm().m_Quitting = true;

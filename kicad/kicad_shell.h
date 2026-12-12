@@ -121,6 +121,22 @@ public:
     /// @return the layout currently displayed.
     LAYOUT CurrentLayout() const { return m_layout; }
 
+    /**
+     * The manager window is closing: the editors are about to be closed (and may ask to save).
+     *
+     * Until EndClose(), closing editors don't switch the window to Home (it would be shown
+     * for a moment before the window disappears).
+     */
+    void BeginClose();
+
+    /**
+     * End of the closing started by BeginClose().
+     *
+     * @param aClosed true: the window will be destroyed (it is hidden now); false: the user
+     *                cancelled, Home is displayed if the displayed editor was closed.
+     */
+    void EndClose( bool aClosed );
+
     // KIWAY_SHELL
     wxTopLevelWindow* ShellWindow() override;
     bool              ShellCanHost( KIWAY_PLAYER* aPlayer ) const override;
@@ -208,6 +224,8 @@ private:
     bool                 m_projectTreeShown;  ///< original visibility of the project tree
     LAYOUT               m_layout;            ///< displayed layout
     bool                 m_routing;           ///< re-entrancy guard for RouteEvent()
+    bool                 m_closing;           ///< between BeginClose() and EndClose()
+    bool                 m_closeFrozen;       ///< the window was frozen by BeginClose()
 };
 
 #endif // KICAD_SHELL_H
