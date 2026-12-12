@@ -17,8 +17,8 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef SOLIDCRAFT_RIBBON_H
-#define SOLIDCRAFT_RIBBON_H
+#ifndef MODERN_UI_RIBBON_H
+#define MODERN_UI_RIBBON_H
 
 #include <frame_type.h>
 
@@ -75,7 +75,7 @@ const RIBBON_LAYOUT_DEF* GetRibbonLayout( FRAME_T aFrameType );
  */
 const RIBBON_LAYOUT_DEF* GetViewBarLayout( FRAME_T aFrameType );
 
-/// Look of a SOLIDCRAFT_RIBBON
+/// Look of a MODERN_UI_RIBBON
 enum class RIBBON_STYLE
 {
     LARGE,      ///< large icons with captions, group names below (menu of the rarer actions)
@@ -98,15 +98,15 @@ const RIBBON_LAYOUT_DEF* GetQuickBarLayout( FRAME_T aFrameType );
  * The buttons run the TOOL_ACTIONs of a frame (an editor, or the project manager for Home) as
  * its toolbars do, and take their enabled/checked state from the frame's UI update handlers.
  */
-class SOLIDCRAFT_RIBBON : public wxPanel
+class MODERN_UI_RIBBON : public wxPanel
 {
 public:
     /**
      * @param aIconSize icon size in DIPs; 0: 32 for the large style, 16 otherwise.
      */
-    SOLIDCRAFT_RIBBON( wxWindow* aParent, RIBBON_STYLE aStyle = RIBBON_STYLE::LARGE,
+    MODERN_UI_RIBBON( wxWindow* aParent, RIBBON_STYLE aStyle = RIBBON_STYLE::LARGE,
                        int aIconSize = 0 );
-    ~SOLIDCRAFT_RIBBON() override;
+    ~MODERN_UI_RIBBON() override;
 
     /// Show the buttons of \a aLayout for \a aFrame (nullptr: empty ribbon).
     void SetFrame( EDA_BASE_FRAME* aFrame, const RIBBON_LAYOUT_DEF* aLayout );
@@ -185,4 +185,4 @@ private:
     const void*        m_pressed;   ///< pressed ITEM or GROUP label
 };
 
-#endif // SOLIDCRAFT_RIBBON_H
+#endif // MODERN_UI_RIBBON_H

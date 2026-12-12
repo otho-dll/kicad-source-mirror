@@ -17,10 +17,10 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "solidcraft_ribbon.h"
-#include "solidcraft_controls.h"
-#include "solidcraft_menus.h"
-#include "solidcraft_widgets.h"
+#include "modern_ui_ribbon.h"
+#include "modern_ui_controls.h"
+#include "modern_ui_menus.h"
+#include "modern_ui_widgets.h"
 
 #include <bitmaps.h>
 #include <eda_base_frame.h>
@@ -55,7 +55,7 @@ static const int DROPDOWN_INSET = 3;
 static const int UPDATE_PERIOD_MS = 200;
 
 
-SOLIDCRAFT_RIBBON::SOLIDCRAFT_RIBBON( wxWindow* aParent, RIBBON_STYLE aStyle, int aIconSize ) :
+MODERN_UI_RIBBON::MODERN_UI_RIBBON( wxWindow* aParent, RIBBON_STYLE aStyle, int aIconSize ) :
         wxPanel( aParent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE ),
         m_style( aStyle ),
         m_iconSize( aIconSize > 0 ? aIconSize : aStyle == RIBBON_STYLE::LARGE ? 32 : 16 ),
@@ -66,13 +66,13 @@ SOLIDCRAFT_RIBBON::SOLIDCRAFT_RIBBON( wxWindow* aParent, RIBBON_STYLE aStyle, in
 {
     SetBackgroundStyle( wxBG_STYLE_PAINT );
 
-    Bind( wxEVT_PAINT, &SOLIDCRAFT_RIBBON::onPaint, this );
-    Bind( wxEVT_MOTION, &SOLIDCRAFT_RIBBON::onMouse, this );
-    Bind( wxEVT_LEFT_DOWN, &SOLIDCRAFT_RIBBON::onMouse, this );
-    Bind( wxEVT_LEFT_DCLICK, &SOLIDCRAFT_RIBBON::onMouse, this );
-    Bind( wxEVT_LEFT_UP, &SOLIDCRAFT_RIBBON::onMouse, this );
-    Bind( wxEVT_LEAVE_WINDOW, &SOLIDCRAFT_RIBBON::onMouse, this );
-    Bind( wxEVT_TIMER, &SOLIDCRAFT_RIBBON::onTimer, this );
+    Bind( wxEVT_PAINT, &MODERN_UI_RIBBON::onPaint, this );
+    Bind( wxEVT_MOTION, &MODERN_UI_RIBBON::onMouse, this );
+    Bind( wxEVT_LEFT_DOWN, &MODERN_UI_RIBBON::onMouse, this );
+    Bind( wxEVT_LEFT_DCLICK, &MODERN_UI_RIBBON::onMouse, this );
+    Bind( wxEVT_LEFT_UP, &MODERN_UI_RIBBON::onMouse, this );
+    Bind( wxEVT_LEAVE_WINDOW, &MODERN_UI_RIBBON::onMouse, this );
+    Bind( wxEVT_TIMER, &MODERN_UI_RIBBON::onTimer, this );
     Bind( wxEVT_SIZE,
           [this]( wxSizeEvent& aEvent )
           {
@@ -87,7 +87,7 @@ SOLIDCRAFT_RIBBON::SOLIDCRAFT_RIBBON( wxWindow* aParent, RIBBON_STYLE aStyle, in
 }
 
 
-void SOLIDCRAFT_RIBBON::updateShape()
+void MODERN_UI_RIBBON::updateShape()
 {
 #ifdef __WXMSW__
     // Rounded corners showing the canvas below: clip the (child) window to a rounded rectangle
@@ -106,13 +106,13 @@ void SOLIDCRAFT_RIBBON::updateShape()
 }
 
 
-SOLIDCRAFT_RIBBON::~SOLIDCRAFT_RIBBON()
+MODERN_UI_RIBBON::~MODERN_UI_RIBBON()
 {
     m_timer.Stop();
 }
 
 
-void SOLIDCRAFT_RIBBON::SetFrame( EDA_BASE_FRAME* aFrame, const RIBBON_LAYOUT_DEF* aLayout )
+void MODERN_UI_RIBBON::SetFrame( EDA_BASE_FRAME* aFrame, const RIBBON_LAYOUT_DEF* aLayout )
 {
     m_frame = aFrame;
     m_groups.clear();
@@ -183,13 +183,13 @@ void SOLIDCRAFT_RIBBON::SetFrame( EDA_BASE_FRAME* aFrame, const RIBBON_LAYOUT_DE
 }
 
 
-int SOLIDCRAFT_RIBBON::labelHeight() const
+int MODERN_UI_RIBBON::labelHeight() const
 {
     return GetCharHeight() + FromDIP( 4 );
 }
 
 
-int SOLIDCRAFT_RIBBON::itemWidth( const ITEM& aItem ) const
+int MODERN_UI_RIBBON::itemWidth( const ITEM& aItem ) const
 {
     if( m_style != RIBBON_STYLE::LARGE )
         return FromDIP( iconSize() + 10 );
@@ -198,7 +198,7 @@ int SOLIDCRAFT_RIBBON::itemWidth( const ITEM& aItem ) const
 }
 
 
-int SOLIDCRAFT_RIBBON::groupWidth( const GROUP& aGroup ) const
+int MODERN_UI_RIBBON::groupWidth( const GROUP& aGroup ) const
 {
     if( m_style == RIBBON_STYLE::DROPDOWN )
         return FromDIP( iconSize() + 10 ) + ( aGroup.HasDropDown() ? FromDIP( 10 ) : 0 );
@@ -222,7 +222,7 @@ static int groupGap( const wxWindow* aWindow, RIBBON_STYLE aStyle )
 }
 
 
-wxSize SOLIDCRAFT_RIBBON::DoGetBestSize() const
+wxSize MODERN_UI_RIBBON::DoGetBestSize() const
 {
     // As wide as the content (the compact styles center their row when given more room)
     int width = FromDIP( 8 );
@@ -244,7 +244,7 @@ wxSize SOLIDCRAFT_RIBBON::DoGetBestSize() const
 }
 
 
-void SOLIDCRAFT_RIBBON::layoutItems()
+void MODERN_UI_RIBBON::layoutItems()
 {
     int x = FromDIP( 4 );
     int height = GetClientSize().y;
@@ -298,11 +298,11 @@ void SOLIDCRAFT_RIBBON::layoutItems()
 }
 
 
-bool SOLIDCRAFT_RIBBON::queryState( TOOL_ACTION* aAction, bool& aEnabled, bool& aChecked ) const
+bool MODERN_UI_RIBBON::queryState( TOOL_ACTION* aAction, bool& aEnabled, bool& aChecked ) const
 {
     // Same mechanism as the toolbars and menus of the frame (EDA_BASE_FRAME::HandleUpdateUIEvent)
     wxUpdateUIEvent event( aAction->GetUIId() );
-    event.SetEventObject( const_cast<SOLIDCRAFT_RIBBON*>( this ) );
+    event.SetEventObject( const_cast<MODERN_UI_RIBBON*>( this ) );
 
     m_frame->ProcessWindowEvent( event );
 
@@ -321,7 +321,7 @@ bool SOLIDCRAFT_RIBBON::queryState( TOOL_ACTION* aAction, bool& aEnabled, bool& 
 }
 
 
-void SOLIDCRAFT_RIBBON::updateStates()
+void MODERN_UI_RIBBON::updateStates()
 {
     if( !m_frame )
         return;
@@ -356,14 +356,14 @@ void SOLIDCRAFT_RIBBON::updateStates()
 }
 
 
-void SOLIDCRAFT_RIBBON::onTimer( wxTimerEvent& aEvent )
+void MODERN_UI_RIBBON::onTimer( wxTimerEvent& aEvent )
 {
     if( IsShownOnScreen() )
         updateStates();
 }
 
 
-void SOLIDCRAFT_RIBBON::runAction( TOOL_ACTION* aAction, bool aChecked )
+void MODERN_UI_RIBBON::runAction( TOOL_ACTION* aAction, bool aChecked )
 {
     if( !m_frame || !m_frame->GetToolManager() )
         return;
@@ -398,7 +398,7 @@ void SOLIDCRAFT_RIBBON::runAction( TOOL_ACTION* aAction, bool aChecked )
 }
 
 
-void SOLIDCRAFT_RIBBON::showGroupMenu( GROUP& aGroup, const wxPoint& aPos )
+void MODERN_UI_RIBBON::showGroupMenu( GROUP& aGroup, const wxPoint& aPos )
 {
     if( !m_frame )
         return;
@@ -444,7 +444,7 @@ void SOLIDCRAFT_RIBBON::showGroupMenu( GROUP& aGroup, const wxPoint& aPos )
     for( int id : aGroup.menuItems )
     {
         wxMenuItem* item = nullptr;
-        wxMenu*     owner = SolidCraftFindMenuOf( m_frame->GetMenuBar(), id, &item );
+        wxMenu*     owner = ModernUiFindMenuOf( m_frame->GetMenuBar(), id, &item );
 
         if( !owner || !item )
             continue;
@@ -467,18 +467,18 @@ void SOLIDCRAFT_RIBBON::showGroupMenu( GROUP& aGroup, const wxPoint& aPos )
             separate = false;
         }
 
-        SolidCraftAppendCopy( menu, item, m_frame );
+        ModernUiAppendCopy( menu, item, m_frame );
     }
 
     // Choices of a toolbar control of the editor (grid sizes, zoom levels)
     KIWAY_PLAYER* player = dynamic_cast<KIWAY_PLAYER*>( m_frame );
     wxWindow*     control = aGroup.controlId && player
-                                    ? SolidCraftFindToolbarControl( player, aGroup.controlId )
+                                    ? ModernUiFindToolbarControl( player, aGroup.controlId )
                                     : nullptr;
 
     if( auto* choices = dynamic_cast<wxItemContainerImmutable*>( control ) )
     {
-        SolidCraftUpdateControl( control );
+        ModernUiUpdateControl( control );
 
         if( menu->GetMenuItemCount() )
             menu->AppendSeparator();
@@ -499,7 +499,7 @@ void SOLIDCRAFT_RIBBON::showGroupMenu( GROUP& aGroup, const wxPoint& aPos )
         return;
     }
 
-    int selected = SolidCraftPopupMenu( this, aPos, menu );
+    int selected = ModernUiPopupMenu( this, aPos, menu );
 
     if( selected == wxID_NONE )
         return;
@@ -518,8 +518,8 @@ void SOLIDCRAFT_RIBBON::showGroupMenu( GROUP& aGroup, const wxPoint& aPos )
                     if( frame != m_frame || !p )
                         return;
 
-                    if( wxWindow* ctrl = SolidCraftFindToolbarControl( p, controlId ) )
-                        SolidCraftSelectControlItem( ctrl, selected - ID_CONTROL_ITEM_FIRST );
+                    if( wxWindow* ctrl = ModernUiFindToolbarControl( p, controlId ) )
+                        ModernUiSelectControlItem( ctrl, selected - ID_CONTROL_ITEM_FIRST );
                 } );
 
         return;
@@ -548,12 +548,12 @@ void SOLIDCRAFT_RIBBON::showGroupMenu( GROUP& aGroup, const wxPoint& aPos )
             [this, frame, selected]()
             {
                 if( frame == m_frame )
-                    SolidCraftRunMenuItem( frame, selected );
+                    ModernUiRunMenuItem( frame, selected );
             } );
 }
 
 
-SOLIDCRAFT_RIBBON::ITEM* SOLIDCRAFT_RIBBON::hitItem( const wxPoint& aPos )
+MODERN_UI_RIBBON::ITEM* MODERN_UI_RIBBON::hitItem( const wxPoint& aPos )
 {
     if( m_style == RIBBON_STYLE::DROPDOWN )
         return nullptr;
@@ -571,7 +571,7 @@ SOLIDCRAFT_RIBBON::ITEM* SOLIDCRAFT_RIBBON::hitItem( const wxPoint& aPos )
 }
 
 
-SOLIDCRAFT_RIBBON::GROUP* SOLIDCRAFT_RIBBON::hitGroupLabel( const wxPoint& aPos )
+MODERN_UI_RIBBON::GROUP* MODERN_UI_RIBBON::hitGroupLabel( const wxPoint& aPos )
 {
     for( GROUP& group : m_groups )
     {
@@ -585,7 +585,7 @@ SOLIDCRAFT_RIBBON::GROUP* SOLIDCRAFT_RIBBON::hitGroupLabel( const wxPoint& aPos 
 }
 
 
-void SOLIDCRAFT_RIBBON::onMouse( wxMouseEvent& aEvent )
+void MODERN_UI_RIBBON::onMouse( wxMouseEvent& aEvent )
 {
     wxPoint     pos = aEvent.GetPosition();
     ITEM*       item = hitItem( pos );
@@ -647,7 +647,7 @@ void SOLIDCRAFT_RIBBON::onMouse( wxMouseEvent& aEvent )
 }
 
 
-void SOLIDCRAFT_RIBBON::onPaint( wxPaintEvent& aEvent )
+void MODERN_UI_RIBBON::onPaint( wxPaintEvent& aEvent )
 {
     wxAutoBufferedPaintDC dc( this );
 
@@ -655,9 +655,9 @@ void SOLIDCRAFT_RIBBON::onPaint( wxPaintEvent& aEvent )
     bool     dropDown = m_style == RIBBON_STYLE::DROPDOWN;
     wxColour bg = dropDown ? GetBackgroundColour() : GetParent()->GetBackgroundColour();
     wxColour fg = GetForegroundColour();
-    wxColour accent = SolidCraftAccentColour();
+    wxColour accent = ModernUiAccentColour();
     wxColour grey = wxSystemSettings::GetColour( wxSYS_COLOUR_GRAYTEXT );
-    wxColour separator = SolidCraftMix( bg, fg, 0.25 );
+    wxColour separator = ModernUiMix( bg, fg, 0.25 );
 
     dc.SetBackground( wxBrush( bg ) );
     dc.Clear();
@@ -666,7 +666,7 @@ void SOLIDCRAFT_RIBBON::onPaint( wxPaintEvent& aEvent )
     if( dropDown )
     {
         // Rounded (the window is clipped to the same shape, see updateShape())
-        SolidCraftDrawRoundedRect( dc, GetClientRect(), dropDownRadius(), bg, separator );
+        ModernUiDrawRoundedRect( dc, GetClientRect(), dropDownRadius(), bg, separator );
     }
 
     int radius = FromDIP( 3 );
@@ -681,10 +681,10 @@ void SOLIDCRAFT_RIBBON::onPaint( wxPaintEvent& aEvent )
                     return;
 
                 double   ratio = pressed ? 0.45 : aChecked ? 0.30 : 0.15;
-                wxColour fill = SolidCraftMix( bg, accent, ratio );
+                wxColour fill = ModernUiMix( bg, accent, ratio );
 
                 dc.SetBrush( wxBrush( fill ) );
-                dc.SetPen( wxPen( aChecked ? SolidCraftMix( bg, accent, 0.7 ) : fill ) );
+                dc.SetPen( wxPen( aChecked ? ModernUiMix( bg, accent, 0.7 ) : fill ) );
                 dc.DrawRoundedRectangle( wxRect( aRect ).Deflate( FromDIP( 2 ) ), radius );
             };
 
@@ -761,7 +761,7 @@ void SOLIDCRAFT_RIBBON::onPaint( wxPaintEvent& aEvent )
             int    textX = nameRect.x + ( nameRect.width - text.x - arrowWidth ) / 2;
             int    textY = nameRect.y + ( nameRect.height - text.y ) / 2;
 
-            dc.SetTextForeground( SolidCraftMix( bg, fg, 0.75 ) );
+            dc.SetTextForeground( ModernUiMix( bg, fg, 0.75 ) );
             dc.DrawText( group.name, textX, textY );
 
             if( hasMenu )

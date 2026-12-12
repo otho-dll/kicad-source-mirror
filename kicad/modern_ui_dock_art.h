@@ -17,8 +17,10 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef SOLIDCRAFT_DOCK_ART_H
-#define SOLIDCRAFT_DOCK_ART_H
+#ifndef MODERN_UI_DOCK_ART_H
+#define MODERN_UI_DOCK_ART_H
+
+#include "modern_ui_widgets.h"
 
 #include <widgets/wx_aui_art_providers.h>
 
@@ -27,17 +29,17 @@
  * AUI dock art of the single-window UI: the panes are separate cards (docks) with rounded
  * corners on the darker window background, with gaps between them.
  *
- * The pane border is the gap plus the rounded frame of the card; the caption has the colour
- * of the card.  Panes without a border (PaneBorder( false )) are drawn by themselves.
+ * The pane border is the rounded frame of the card, the sash is the gap between cards; the
+ * caption has the colour of the card.  Panes without a border (PaneBorder( false )) are drawn by themselves.
  */
-class SOLIDCRAFT_DOCK_ART : public WX_AUI_DOCK_ART
+class MODERN_UI_DOCK_ART : public WX_AUI_DOCK_ART
 {
 public:
-    SOLIDCRAFT_DOCK_ART();
+    MODERN_UI_DOCK_ART();
 
     wxAuiDockArt* Clone() override
     {
-        SOLIDCRAFT_DOCK_ART* art = new SOLIDCRAFT_DOCK_ART();
+        MODERN_UI_DOCK_ART* art = new MODERN_UI_DOCK_ART();
         art->SetGapColour( m_gapColour );
         art->SetCenterColour( m_centerColour );
         return art;
@@ -65,8 +67,9 @@ public:
     void DrawBorder( wxDC& aDC, wxWindow* aWindow, const wxRect& aRect,
                      wxAuiPaneInfo& aPane ) override;
 
-    /// Space around the card of a pane, in DIP.
-    static const int GAP = 6;
+    /// Space between the cards of the panes (the sash), in DIP.  The managed window has a
+    /// margin of the same size (see KICAD_SHELL::ShellPlayerHosted()).
+    static const int GAP = MODERN_UI_GAP;
 
     /// Width of the rounded frame of the card around the content of a pane, in DIP.
     static const int FRAME = 5;
@@ -76,4 +79,4 @@ private:
     wxColour m_centerColour;
 };
 
-#endif // SOLIDCRAFT_DOCK_ART_H
+#endif // MODERN_UI_DOCK_ART_H

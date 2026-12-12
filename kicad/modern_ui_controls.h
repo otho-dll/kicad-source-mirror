@@ -17,8 +17,8 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef SOLIDCRAFT_CONTROLS_H
-#define SOLIDCRAFT_CONTROLS_H
+#ifndef MODERN_UI_CONTROLS_H
+#define MODERN_UI_CONTROLS_H
 
 #include <vector>
 
@@ -32,16 +32,16 @@ class wxStaticText;
 
 
 /// @return the control \a aId of the (hidden) toolbars of \a aPlayer, or nullptr.
-wxWindow* SolidCraftFindToolbarControl( KIWAY_PLAYER* aPlayer, int aId );
+wxWindow* ModernUiFindToolbarControl( KIWAY_PLAYER* aPlayer, int aId );
 
 /// Let the editor update its toolbar control \a aControl (its UI update handler).
-void SolidCraftUpdateControl( wxWindow* aControl );
+void ModernUiUpdateControl( wxWindow* aControl );
 
 /**
  * Select the choice \a aSelection (or the check state, for a check box) of the toolbar control
  * \a aControl and send the event the control sends when the user changes it.
  */
-void SolidCraftSelectControlItem( wxWindow* aControl, int aSelection );
+void ModernUiSelectControlItem( wxWindow* aControl, int aSelection );
 
 
 /**
@@ -125,4 +125,4 @@ private:
     wxTimer            m_timer;
 };
 
-#endif // SOLIDCRAFT_CONTROLS_H
+#endif // MODERN_UI_CONTROLS_H

@@ -17,8 +17,8 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef SOLIDCRAFT_MENUS_H
-#define SOLIDCRAFT_MENUS_H
+#ifndef MODERN_UI_MENUS_H
+#define MODERN_UI_MENUS_H
 
 /*
  * Menus of the single-window UI.
@@ -33,7 +33,7 @@
 
 #include <wx/gdicmn.h>
 
-#include "solidcraft_ribbon.h"
+#include "modern_ui_ribbon.h"
 
 class EDA_BASE_FRAME;
 class wxMenu;
@@ -43,10 +43,10 @@ class wxWindow;
 
 
 /// @return the UI ids of the actions of \a aLayout known to \a aFrame (items and group menus).
-std::set<int> SolidCraftLayoutIds( EDA_BASE_FRAME* aFrame, const RIBBON_LAYOUT_DEF* aLayout );
+std::set<int> ModernUiLayoutIds( EDA_BASE_FRAME* aFrame, const RIBBON_LAYOUT_DEF* aLayout );
 
 /// @return true if \a aMenu has an item (other than a separator) not in \a aExclude.
-bool SolidCraftMenuHasItems( wxMenu* aMenu, const std::set<int>& aExclude );
+bool ModernUiMenuHasItems( wxMenu* aMenu, const std::set<int>& aExclude );
 
 /**
  * Copy \a aSource (updated first, as when opened) with the item states of \a aFrame, without
@@ -54,29 +54,29 @@ bool SolidCraftMenuHasItems( wxMenu* aMenu, const std::set<int>& aExclude );
  *
  * @return the copy, or nullptr if nothing is left.
  */
-wxMenu* SolidCraftCopyMenu( wxMenu* aSource, EDA_BASE_FRAME* aFrame,
+wxMenu* ModernUiCopyMenu( wxMenu* aSource, EDA_BASE_FRAME* aFrame,
                             const std::set<int>& aExclude );
 
 /// Append a copy of \a aItem (a submenu item is copied with its submenu) to \a aMenu.
-void SolidCraftAppendCopy( wxMenu* aMenu, wxMenuItem* aItem, EDA_BASE_FRAME* aFrame );
+void ModernUiAppendCopy( wxMenu* aMenu, wxMenuItem* aItem, EDA_BASE_FRAME* aFrame );
 
 /**
  * @return the menu of \a aMenuBar holding the item \a aId (searched in submenus too), or nullptr.
  * @param aItem receives the item.
  */
-wxMenu* SolidCraftFindMenuOf( wxMenuBar* aMenuBar, int aId, wxMenuItem** aItem = nullptr );
+wxMenu* ModernUiFindMenuOf( wxMenuBar* aMenuBar, int aId, wxMenuItem** aItem = nullptr );
 
 /**
  * Pop up \a aMenu (deleted afterwards) at \a aPos of \a aWindow.
  *
  * @return the id of the chosen item, or wxID_NONE.
  */
-int SolidCraftPopupMenu( wxWindow* aWindow, const wxPoint& aPos, wxMenu* aMenu );
+int ModernUiPopupMenu( wxWindow* aWindow, const wxPoint& aPos, wxMenu* aMenu );
 
 /**
  * Run the item \a aId of the menu bar of \a aFrame as if selected in it (nothing if the menu
  * bar has no such item).
  */
-void SolidCraftRunMenuItem( EDA_BASE_FRAME* aFrame, int aId );
+void ModernUiRunMenuItem( EDA_BASE_FRAME* aFrame, int aId );
 
-#endif // SOLIDCRAFT_MENUS_H
+#endif // MODERN_UI_MENUS_H

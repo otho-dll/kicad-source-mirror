@@ -19,12 +19,12 @@
 
 #include "kicad_shell.h"
 #include "kicad_manager_frame.h"
-#include "solidcraft_ribbon.h"
-#include "solidcraft_widgets.h"
-#include "solidcraft_controls.h"
-#include "solidcraft_home.h"
-#include "solidcraft_menus.h"
-#include "solidcraft_dock_art.h"
+#include "modern_ui_ribbon.h"
+#include "modern_ui_widgets.h"
+#include "modern_ui_controls.h"
+#include "modern_ui_home.h"
+#include "modern_ui_menus.h"
+#include "modern_ui_dock_art.h"
 #include <tools/kicad_manager_actions.h>
 
 #include <algorithm>
@@ -55,9 +55,9 @@
 #include <wx/translation.h>
 
 
-static const wxString WORKSPACE_BAR_PANE = wxS( "SolidCraftWorkspaceBar" );
-static const wxString EDITOR_BOOK_PANE = wxS( "SolidCraftEditors" );
-static const wxString HOME_PANE = wxS( "SolidCraftHome" );
+static const wxString WORKSPACE_BAR_PANE = wxS( "ModernUiWorkspaceBar" );
+static const wxString EDITOR_BOOK_PANE = wxS( "ModernUiEditors" );
+static const wxString HOME_PANE = wxS( "ModernUiHome" );
 
 // Panes of the project manager (see KICAD_MANAGER_FRAME constructor)
 static const wxString TOOLBAR_PANE = wxS( "TopMainToolbar" );
@@ -108,6 +108,19 @@ static wxBitmapBundle workspaceBitmap( KICAD_SHELL::WORKSPACE aWorkspace )
 }
 
 
+/// The panes are separated by the sashes (one gap): the same gap around them.
+static void setPageMargin( wxWindow* aPage, wxWindow* aAuiArea )
+{
+    wxSizerItem* item = aPage->GetSizer() ? aPage->GetSizer()->GetItem( aAuiArea ) : nullptr;
+
+    if( item )
+    {
+        item->SetFlag( item->GetFlag() | wxALL );
+        item->SetBorder( aPage->FromDIP( MODERN_UI_DOCK_ART::GAP ) );
+    }
+}
+
+
 KICAD_SHELL::KICAD_SHELL( KICAD_MANAGER_FRAME* aFrame ) :
         m_frame( aFrame ),
         m_workspaceBar( nullptr ),
@@ -148,7 +161,7 @@ KICAD_SHELL::KICAD_SHELL( KICAD_MANAGER_FRAME* aFrame ) :
     int           height = barHeight();
 
     // The panes are separate cards with rounded corners on a darker background
-    aui.SetArtProvider( new SOLIDCRAFT_DOCK_ART() );
+    aui.SetArtProvider( new MODERN_UI_DOCK_ART() );
 
     aui.AddPane( m_workspaceBar, wxAuiPaneInfo().Name( WORKSPACE_BAR_PANE ).Top().Layer( 10 )
                                          .CaptionVisible( false ).PaneBorder( false )
@@ -178,7 +191,12 @@ KICAD_SHELL::KICAD_SHELL( KICAD_MANAGER_FRAME* aFrame ) :
                                [this]()
                                {
                                    for( HOSTED& hosted : m_hosted )
+                                   {
+                                       if( hosted.auiArea )
+                                           setPageMargin( hosted.page, hosted.auiArea );
+
                                        hosted.player->UpdateHostedLayout( true );
+                                   }
                                } );
 
                        aEvent.Skip();
@@ -228,17 +246,17 @@ KICAD_SHELL::~KICAD_SHELL()
 
 bool KICAD_SHELL::IsEnabled()
 {
-    return ADVANCED_CFG::GetCfg().m_SolidCraftUI;
+    return ADVANCED_CFG::GetCfg().m_ModernUI;
 }
 
 
 void KICAD_SHELL::buildWorkspaceBar()
 {
     m_workspaceBar = new wxPanel( m_frame, wxID_ANY );
-    m_workspaceBar->SetBackgroundColour( SolidCraftBaseColour() );
+    m_workspaceBar->SetBackgroundColour( ModernUiBaseColour() );
 
     int margin = m_frame->FromDIP( 4 );
-    int gap = m_frame->FromDIP( SOLIDCRAFT_DOCK_ART::GAP );
+    int gap = m_frame->FromDIP( MODERN_UI_DOCK_ART::GAP );
 
     /*
      * Cards on the background (the canvas colour in an editor):
@@ -246,9 +264,9 @@ void KICAD_SHELL::buildWorkspaceBar()
      *   [ Workspace (large) ]  [ ribbon of the displayed workspace, its toolbar settings ]
      * On Home the right card has only the ribbon (no menus), vertically centered.
      */
-    SOLIDCRAFT_CARD* homeCard = new SOLIDCRAFT_CARD( m_workspaceBar, wxEmptyString, 4 );
-    SOLIDCRAFT_CARD* workspaceCard = new SOLIDCRAFT_CARD( m_workspaceBar, wxEmptyString, 4 );
-    SOLIDCRAFT_CARD* rightCard = new SOLIDCRAFT_CARD( m_workspaceBar, wxEmptyString, 4 );
+    MODERN_UI_CARD* homeCard = new MODERN_UI_CARD( m_workspaceBar, wxEmptyString, 4 );
+    MODERN_UI_CARD* workspaceCard = new MODERN_UI_CARD( m_workspaceBar, wxEmptyString, 4 );
+    MODERN_UI_CARD* rightCard = new MODERN_UI_CARD( m_workspaceBar, wxEmptyString, 4 );
     m_barCard = rightCard;
 
     m_homeButton = new SHELL_BUTTON( homeCard, _( "Home" ), false );
@@ -285,19 +303,20 @@ void KICAD_SHELL::buildWorkspaceBar()
     m_menuSizer = new wxBoxSizer( wxHORIZONTAL );
     m_topRow->Add( m_menuSizer, 0, wxEXPAND );
 
-    m_quickBar = new SOLIDCRAFT_RIBBON( rightCard, RIBBON_STYLE::COMPACT );
+    m_quickBar = new MODERN_UI_RIBBON( rightCard, RIBBON_STYLE::COMPACT );
     m_topRow->Add( m_quickBar, 0, wxEXPAND | wxLEFT, margin );
     m_topRow->AddStretchSpacer();
 
     wxBoxSizer* ribbonRow = new wxBoxSizer( wxHORIZONTAL );
 
-    m_ribbon = new SOLIDCRAFT_RIBBON( rightCard, RIBBON_STYLE::LARGE );
+    m_ribbon = new MODERN_UI_RIBBON( rightCard, RIBBON_STYLE::LARGE );
     ribbonRow->Add( m_ribbon, 0, wxEXPAND );
+    ribbonRow->AddStretchSpacer();
 
+    // The toolbar settings of the editor at the right end of the card
     m_settings = new CONTROL_MIRROR_PANEL( rightCard, 2, _( "Settings" ) );
     m_settings->Hide();
     ribbonRow->Add( m_settings, 0, wxEXPAND );
-    ribbonRow->AddStretchSpacer();
 
     wxSizer* right = rightCard->GetContentSizer();
     right->AddStretchSpacer();
@@ -305,12 +324,11 @@ void KICAD_SHELL::buildWorkspaceBar()
     right->Add( ribbonRow, 0, wxEXPAND );
     right->AddStretchSpacer();
 
-    // The ribbon card as wide as its content: the background shows next to it.  Below the bar:
-    // the gap of the panes (their border) or the margin of the Home page.
+    // The ribbon card takes the rest of the width.  Below the bar: the margin of the editor page
+    // (see ShellPlayerHosted()), so every gap between the cards is the same.
     wxBoxSizer* sizer = new wxBoxSizer( wxHORIZONTAL );
-    sizer->Add( leftColumn, 0, wxEXPAND | wxLEFT | wxTOP | wxBOTTOM, gap );
-    sizer->Add( rightCard, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP | wxBOTTOM, gap );
-    sizer->AddStretchSpacer();
+    sizer->Add( leftColumn, 0, wxEXPAND | wxLEFT | wxTOP, gap );
+    sizer->Add( rightCard, 1, wxEXPAND | wxLEFT | wxRIGHT | wxTOP, gap );
 
     m_workspaceBar->SetSizer( sizer );
     m_workspaceBar->Layout();
@@ -328,7 +346,7 @@ int KICAD_SHELL::barHeight() const
 {
     // Constant: the height with the menu row (editors), whatever is displayed
     int margin = m_frame->FromDIP( 4 );
-    int gap = m_frame->FromDIP( SOLIDCRAFT_DOCK_ART::GAP );
+    int gap = m_frame->FromDIP( MODERN_UI_DOCK_ART::GAP );
     int pad = 2 * m_frame->FromDIP( 4 );
     int home = pad + m_homeButton->GetBestSize().y;
     int ribbon = std::max( m_ribbon->GetBestSize().y, m_workspaceButton->GetBestSize().y );
@@ -339,7 +357,8 @@ int KICAD_SHELL::barHeight() const
     int left = home + gap + pad + m_workspaceButton->GetBestSize().y;
     int right = pad + m_homeButton->GetBestSize().y + margin + ribbon;
 
-    return gap + std::max( left, right ) + gap;
+    // The gap below is the margin of the editor page
+    return gap + std::max( left, right );
 }
 
 
@@ -359,7 +378,7 @@ wxColour KICAD_SHELL::canvasColour( KIWAY_PLAYER* aPlayer ) const
         return frame->GetDrawBgColor().ToColour();
     }
 
-    return SolidCraftBaseColour();
+    return ModernUiBaseColour();
 }
 
 
@@ -369,7 +388,7 @@ void KICAD_SHELL::updateCanvasColours()
     for( HOSTED& hosted : m_hosted )
     {
         wxAuiManager* aui = hosted.auiArea ? wxAuiManager::GetManager( hosted.auiArea ) : nullptr;
-        auto*         art = aui ? dynamic_cast<SOLIDCRAFT_DOCK_ART*>( aui->GetArtProvider() )
+        auto*         art = aui ? dynamic_cast<MODERN_UI_DOCK_ART*>( aui->GetArtProvider() )
                                 : nullptr;
         wxColour      colour = canvasColour( hosted.player );
 
@@ -395,13 +414,14 @@ void KICAD_SHELL::ShellPlayerHosted( KIWAY_PLAYER* aPlayer, wxWindow* aPage, wxW
     // the neutral background, as the bar and the Home page.
     if( wxAuiManager* aui = wxAuiManager::GetManager( aAuiArea ) )
     {
-        SOLIDCRAFT_DOCK_ART* art = new SOLIDCRAFT_DOCK_ART();
+        MODERN_UI_DOCK_ART* art = new MODERN_UI_DOCK_ART();
 
         art->SetCenterColour( canvasColour( aPlayer ) );
         aui->SetArtProvider( art );
 
-        aPage->SetBackgroundColour( SolidCraftBaseColour() );
-        aAuiArea->SetBackgroundColour( SolidCraftBaseColour() );
+        aPage->SetBackgroundColour( ModernUiBaseColour() );
+        aAuiArea->SetBackgroundColour( ModernUiBaseColour() );
+        setPageMargin( aPage, aAuiArea );
     }
 }
 
@@ -463,7 +483,7 @@ public:
                      std::function<void( KICAD_SHELL::WORKSPACE )> aOnChoice ) :
             wxPopupTransientWindow( aParent, wxBORDER_SIMPLE )
     {
-        SetBackgroundColour( SolidCraftCardColour() );
+        SetBackgroundColour( ModernUiCardColour() );
 
         wxBoxSizer* sizer = new wxBoxSizer( wxVERTICAL );
         int         margin = FromDIP( 2 );
@@ -676,7 +696,7 @@ std::set<int> KICAD_SHELL::barCommandIds() const
                                              GetQuickBarLayout( frameType ),
                                              GetViewBarLayout( frameType ) } )
     {
-        std::set<int> layoutIds = SolidCraftLayoutIds( m_active, layout );
+        std::set<int> layoutIds = ModernUiLayoutIds( m_active, layout );
         ids.insert( layoutIds.begin(), layoutIds.end() );
     }
 
@@ -704,7 +724,7 @@ void KICAD_SHELL::rebuildMenuButtons()
             wxMenu* menu = m_displayedMenuBar->GetMenu( ii );
 
             // Only what isn't on the ribbon or the other bars
-            if( !SolidCraftMenuHasItems( menu, exclude ) )
+            if( !ModernUiMenuHasItems( menu, exclude ) )
                 continue;
 
             // An unattached menu bar has no native menu to take the labels from: use the title
@@ -751,7 +771,7 @@ void KICAD_SHELL::popupMenu( int aIndex )
 
     // The menu bar menus can't be popped up (they are attached to their menu bar): show a copy,
     // without the commands of the bars.
-    wxMenu* copy = SolidCraftCopyMenu( menuBar->GetMenu( aIndex ), frame, barCommandIds() );
+    wxMenu* copy = ModernUiCopyMenu( menuBar->GetMenu( aIndex ), frame, barCommandIds() );
 
     if( !copy || menuBar != m_displayedMenuBar )
     {
@@ -761,7 +781,7 @@ void KICAD_SHELL::popupMenu( int aIndex )
 
     button->SetChecked( true );
 
-    int selected = SolidCraftPopupMenu( m_barCard,
+    int selected = ModernUiPopupMenu( m_barCard,
                                         wxPoint( button->GetPosition().x,
                                                  button->GetPosition().y + button->GetSize().y ),
                                         copy );
@@ -777,7 +797,7 @@ void KICAD_SHELL::popupMenu( int aIndex )
             {
                 // The displayed editor may have changed meanwhile
                 if( frame == displayedFrame() && menuBar == m_displayedMenuBar )
-                    SolidCraftRunMenuItem( frame, selected );
+                    ModernUiRunMenuItem( frame, selected );
             } );
 }
 
@@ -962,7 +982,7 @@ void KICAD_SHELL::createNavigationBar( KIWAY_PLAYER* aPlayer, wxWindow* aPage )
 
     // Floats over the canvas, centered at its bottom.  A child of the canvas panel, above the
     // GAL window which fills it.
-    SOLIDCRAFT_RIBBON* bar = new SOLIDCRAFT_RIBBON( canvas, RIBBON_STYLE::DROPDOWN, 24 );
+    MODERN_UI_RIBBON* bar = new MODERN_UI_RIBBON( canvas, RIBBON_STYLE::DROPDOWN, 24 );
     bar->SetBackgroundColour( aPage->GetBackgroundColour() );
     bar->SetForegroundColour( aPage->GetForegroundColour() );
     bar->SetFrame( aPlayer, layout );

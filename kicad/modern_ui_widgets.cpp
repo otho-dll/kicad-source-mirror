@@ -17,8 +17,8 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "solidcraft_widgets.h"
-#include "solidcraft_theme.h"
+#include "modern_ui_widgets.h"
+#include "modern_ui_theme.h"
 
 #include <algorithm>
 
@@ -32,7 +32,7 @@
 #include <wx/stattext.h>
 
 
-wxColour SolidCraftMix( const wxColour& aBase, const wxColour& aOther, double aRatio )
+wxColour ModernUiMix( const wxColour& aBase, const wxColour& aOther, double aRatio )
 {
     auto channel =
             [&]( unsigned char a, unsigned char b )
@@ -46,25 +46,37 @@ wxColour SolidCraftMix( const wxColour& aBase, const wxColour& aOther, double aR
 }
 
 
-wxColour SolidCraftCardColour()
+wxColour ModernUiCardColour()
 {
     return wxSystemSettings::GetColour( wxSYS_COLOUR_BTNFACE );
 }
 
 
-wxColour SolidCraftBaseColour()
+wxColour ModernUiBaseColour()
 {
-    return SOLIDCRAFT_COLOURS::BACKGROUND;
+    return MODERN_UI_COLOURS::BACKGROUND;
 }
 
 
-wxColour SolidCraftAccentColour()
+wxColour ModernUiAccentColour()
 {
-    return SOLIDCRAFT_COLOURS::PURPLE;
+    return MODERN_UI_COLOURS::PURPLE;
 }
 
 
-void SolidCraftFillBetween( wxDC& aDC, const wxRect& aOuter, double aOuterRadius,
+wxColour ModernUiOutlineColour()
+{
+    return ModernUiMix( ModernUiCardColour(), MODERN_UI_COLOURS::FOREGROUND, 0.10 );
+}
+
+
+void ModernUiDrawOutline( wxDC& aDC, const wxRect& aRect, double aRadius )
+{
+    ModernUiDrawRoundedRect( aDC, aRect, aRadius, wxNullColour, ModernUiOutlineColour() );
+}
+
+
+void ModernUiFillBetween( wxDC& aDC, const wxRect& aOuter, double aOuterRadius,
                             const wxRect& aInner, double aInnerRadius, const wxColour& aColour )
 {
     wxGraphicsContext* gc = nullptr;
@@ -110,13 +122,13 @@ void SolidCraftFillBetween( wxDC& aDC, const wxRect& aOuter, double aOuterRadius
 }
 
 
-int SolidCraftCardRadius( const wxWindow* aWindow )
+int ModernUiCardRadius( const wxWindow* aWindow )
 {
     return aWindow->FromDIP( 8 );
 }
 
 
-void SolidCraftDrawRoundedRect( wxDC& aDC, const wxRect& aRect, double aRadius,
+void ModernUiDrawRoundedRect( wxDC& aDC, const wxRect& aRect, double aRadius,
                                 const wxColour& aFill, const wxColour& aBorder )
 {
     wxGraphicsContext* gc = nullptr;
@@ -126,16 +138,19 @@ void SolidCraftDrawRoundedRect( wxDC& aDC, const wxRect& aRect, double aRadius,
     else if( wxWindowDC* windowDC = dynamic_cast<wxWindowDC*>( &aDC ) )
         gc = wxGraphicsContext::Create( *windowDC );
 
+    // No fill: only the outline
+    wxBrush brush = aFill.IsOk() ? wxBrush( aFill ) : *wxTRANSPARENT_BRUSH;
+
     if( !gc )
     {
-        aDC.SetBrush( wxBrush( aFill ) );
+        aDC.SetBrush( brush );
         aDC.SetPen( aBorder.IsOk() ? wxPen( aBorder ) : wxPen( aFill ) );
         aDC.DrawRoundedRectangle( aRect, aRadius );
         return;
     }
 
     gc->SetAntialiasMode( wxANTIALIAS_DEFAULT );
-    gc->SetBrush( wxBrush( aFill ) );
+    gc->SetBrush( brush );
 
     if( aBorder.IsOk() )
     {
@@ -153,13 +168,214 @@ void SolidCraftDrawRoundedRect( wxDC& aDC, const wxRect& aRect, double aRadius,
 }
 
 
-SOLIDCRAFT_CARD::SOLIDCRAFT_CARD( wxWindow* aParent, const wxString& aTitle, int aPadding ) :
+/// The thin scroll bar of MODERN_UI_SCROLL_AREA: a rounded thumb, dragged or clicked.
+class THIN_SCROLLBAR : public wxWindow
+{
+public:
+    THIN_SCROLLBAR( wxWindow* aParent, wxScrolledWindow* aTarget ) :
+            wxWindow( aParent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE ),
+            m_target( aTarget ),
+            m_dragOffset( -1 ),
+            m_hover( false )
+    {
+        SetBackgroundStyle( wxBG_STYLE_PAINT );
+        SetMinSize( wxSize( FromDIP( 8 ), -1 ) );
+
+        Bind( wxEVT_PAINT, &THIN_SCROLLBAR::onPaint, this );
+
+        Bind( wxEVT_ENTER_WINDOW, [this]( wxMouseEvent& ) { m_hover = true; Refresh(); } );
+        Bind( wxEVT_LEAVE_WINDOW, [this]( wxMouseEvent& ) { m_hover = false; Refresh(); } );
+
+        Bind( wxEVT_LEFT_DOWN,
+              [this]( wxMouseEvent& aEvent )
+              {
+                  wxRect thumb = thumbRect();
+
+                  if( thumb.IsEmpty() )
+                      return;
+
+                  // Clicked on the track: the thumb centred there, then dragged
+                  if( !thumb.Contains( aEvent.GetPosition() ) )
+                  {
+                      scrollThumbTo( aEvent.GetY() - thumb.height / 2 );
+                      thumb = thumbRect();
+                  }
+
+                  m_dragOffset = aEvent.GetY() - thumb.y;
+                  CaptureMouse();
+              } );
+
+        Bind( wxEVT_MOTION,
+              [this]( wxMouseEvent& aEvent )
+              {
+                  if( m_dragOffset >= 0 && aEvent.LeftIsDown() )
+                      scrollThumbTo( aEvent.GetY() - m_dragOffset );
+              } );
+
+        Bind( wxEVT_LEFT_UP,
+              [this]( wxMouseEvent& )
+              {
+                  m_dragOffset = -1;
+
+                  if( HasCapture() )
+                      ReleaseMouse();
+              } );
+
+        Bind( wxEVT_MOUSE_CAPTURE_LOST, [this]( wxMouseCaptureLostEvent& ) { m_dragOffset = -1; } );
+
+        // The wheel over the bar scrolls the area
+        Bind( wxEVT_MOUSEWHEEL,
+              [this]( wxMouseEvent& aEvent )
+              {
+                  m_target->GetEventHandler()->ProcessEvent( aEvent );
+              } );
+
+        // Follow the scrolling of the area (the wheel, the keyboard, the hidden native bar).
+        // Handlers of the window run before the scrolling: refresh afterwards.
+        for( const auto& type : { wxEVT_SCROLLWIN_TOP, wxEVT_SCROLLWIN_BOTTOM,
+                                  wxEVT_SCROLLWIN_LINEUP, wxEVT_SCROLLWIN_LINEDOWN,
+                                  wxEVT_SCROLLWIN_PAGEUP, wxEVT_SCROLLWIN_PAGEDOWN,
+                                  wxEVT_SCROLLWIN_THUMBTRACK, wxEVT_SCROLLWIN_THUMBRELEASE } )
+        {
+            m_target->Bind( type,
+                            [this]( wxScrollWinEvent& aEvent )
+                            {
+                                CallAfter( [this]() { Refresh(); } );
+                                aEvent.Skip();
+                            } );
+        }
+
+        m_target->Bind( wxEVT_SIZE,
+                        [this]( wxSizeEvent& aEvent )
+                        {
+                            Refresh();
+                            aEvent.Skip();
+                        } );
+    }
+
+    bool AcceptsFocus() const override { return false; }
+
+private:
+    /// @return the thumb in the client area; empty: no scrolling needed.
+    wxRect thumbRect() const
+    {
+        int client = m_target->GetClientSize().y;
+        int virt = m_target->GetVirtualSize().y;
+        int height = GetClientSize().y;
+
+        if( virt <= client || client <= 0 || height <= 0 )
+            return wxRect();
+
+        int ppu = 0;
+        m_target->GetScrollPixelsPerUnit( nullptr, &ppu );
+
+        int view = m_target->GetViewStart().y * ppu;
+        int thumb = std::max( FromDIP( 24 ), (int) ( (long long) height * client / virt ) );
+        thumb = std::min( thumb, height );
+
+        int y = (int) ( (long long) ( height - thumb ) * view / ( virt - client ) );
+        int margin = FromDIP( 2 );
+
+        return wxRect( margin, std::clamp( y, 0, height - thumb ), GetClientSize().x - 2 * margin,
+                       thumb );
+    }
+
+    /// Scroll the area so the top of the thumb is at \a aY.
+    void scrollThumbTo( int aY )
+    {
+        int client = m_target->GetClientSize().y;
+        int virt = m_target->GetVirtualSize().y;
+        int ppu = 0;
+        wxRect thumb = thumbRect();
+
+        m_target->GetScrollPixelsPerUnit( nullptr, &ppu );
+
+        if( thumb.IsEmpty() || ppu <= 0 || GetClientSize().y <= thumb.height )
+            return;
+
+        int travel = GetClientSize().y - thumb.height;
+        int y = std::clamp( aY, 0, travel );
+        int view = (int) ( (long long) y * ( virt - client ) / travel );
+
+        m_target->Scroll( -1, ( view + ppu / 2 ) / ppu );
+        Refresh();
+    }
+
+    void onPaint( wxPaintEvent& )
+    {
+        wxAutoBufferedPaintDC dc( this );
+
+        dc.SetBackground( wxBrush( GetParent()->GetBackgroundColour() ) );
+        dc.Clear();
+
+        wxRect thumb = thumbRect();
+
+        if( thumb.IsEmpty() )
+            return;
+
+        double ratio = ( m_dragOffset >= 0 ) ? 0.40 : m_hover ? 0.30 : 0.18;
+
+        ModernUiDrawRoundedRect( dc, thumb, thumb.width / 2.0,
+                                 ModernUiMix( GetParent()->GetBackgroundColour(),
+                                              MODERN_UI_COLOURS::FOREGROUND, ratio ) );
+    }
+
+    wxScrolledWindow* m_target;
+    int               m_dragOffset;   ///< drag: mouse position in the thumb; -1: none
+    bool              m_hover;
+};
+
+
+MODERN_UI_SCROLL_AREA::MODERN_UI_SCROLL_AREA( wxWindow* aParent ) :
+        wxPanel( aParent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE )
+{
+    SetBackgroundColour( aParent->GetBackgroundColour() );
+
+    m_clip = new wxPanel( this, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE );
+    m_clip->SetBackgroundColour( GetBackgroundColour() );
+
+    // Always shown: the client width doesn't depend on the content
+    m_target = new wxScrolledWindow( m_clip, wxID_ANY, wxDefaultPosition, wxDefaultSize,
+                                     wxVSCROLL | wxALWAYS_SHOW_SB | wxBORDER_NONE );
+    m_target->SetBackgroundColour( GetBackgroundColour() );
+    m_target->SetScrollRate( 0, FromDIP( 16 ) );
+    m_target->SetSizer( new wxBoxSizer( wxVERTICAL ) );
+
+    m_bar = new THIN_SCROLLBAR( this, m_target );
+
+    // The native bar is right of the clipping panel
+    m_clip->Bind( wxEVT_SIZE,
+                  [this]( wxSizeEvent& aEvent )
+                  {
+                      wxSize size = m_clip->GetClientSize();
+                      int    bar = wxSystemSettings::GetMetric( wxSYS_VSCROLL_X, m_target );
+
+                      m_target->SetSize( 0, 0, size.x + std::max( bar, 0 ), size.y );
+                      aEvent.Skip();
+                  } );
+
+    wxBoxSizer* sizer = new wxBoxSizer( wxHORIZONTAL );
+    sizer->Add( m_clip, 1, wxEXPAND );
+    sizer->Add( m_bar, 0, wxEXPAND );
+    SetSizer( sizer );
+}
+
+
+void MODERN_UI_SCROLL_AREA::ContentChanged()
+{
+    m_clip->SetMinSize( wxSize( m_target->GetSizer()->CalcMin().x, -1 ) );
+    m_target->FitInside();
+    m_bar->Refresh();
+}
+
+
+MODERN_UI_CARD::MODERN_UI_CARD( wxWindow* aParent, const wxString& aTitle, int aPadding ) :
         wxPanel( aParent, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                  wxTAB_TRAVERSAL | wxBORDER_NONE | wxFULL_REPAINT_ON_RESIZE ),
         m_content( nullptr )
 {
     SetBackgroundStyle( wxBG_STYLE_PAINT );
-    SetBackgroundColour( SolidCraftCardColour() );
+    SetBackgroundColour( ModernUiCardColour() );
 
     int         pad = FromDIP( aPadding );
     wxBoxSizer* sizer = new wxBoxSizer( wxVERTICAL );
@@ -179,19 +395,19 @@ SOLIDCRAFT_CARD::SOLIDCRAFT_CARD( wxWindow* aParent, const wxString& aTitle, int
 
     SetSizer( sizer );
 
-    Bind( wxEVT_PAINT, &SOLIDCRAFT_CARD::onPaint, this );
+    Bind( wxEVT_PAINT, &MODERN_UI_CARD::onPaint, this );
 }
 
 
-void SOLIDCRAFT_CARD::onPaint( wxPaintEvent& aEvent )
+void MODERN_UI_CARD::onPaint( wxPaintEvent& aEvent )
 {
     wxAutoBufferedPaintDC dc( this );
 
     dc.SetBackground( wxBrush( GetParent()->GetBackgroundColour() ) );
     dc.Clear();
 
-    SolidCraftDrawRoundedRect( dc, GetClientRect(), SolidCraftCardRadius( this ),
-                               GetBackgroundColour() );
+    ModernUiDrawRoundedRect( dc, GetClientRect(), ModernUiCardRadius( this ),
+                               GetBackgroundColour(), ModernUiOutlineColour() );
 }
 
 
@@ -343,7 +559,7 @@ void SHELL_BUTTON::onPaint( wxPaintEvent& aEvent )
     wxAutoBufferedPaintDC dc( this );
     wxRect                rect = GetClientRect();
     wxColour              bg = GetParent()->GetBackgroundColour();
-    wxColour              accent = SolidCraftAccentColour();
+    wxColour              accent = ModernUiAccentColour();
 
     dc.SetBackground( wxBrush( bg ) );
     dc.Clear();
@@ -359,11 +575,11 @@ void SHELL_BUTTON::onPaint( wxPaintEvent& aEvent )
         else if( m_checked )
             ratio = 0.30;
 
-        wxColour fill = SolidCraftMix( bg, accent, ratio );
+        wxColour fill = ModernUiMix( bg, accent, ratio );
         bool     border = m_accent || m_checked;
 
-        SolidCraftDrawRoundedRect( dc, rect, FromDIP( 6 ), fill,
-                                   border ? SolidCraftMix( bg, accent, 0.75 ) : wxNullColour );
+        ModernUiDrawRoundedRect( dc, rect, FromDIP( 6 ), fill,
+                                   border ? ModernUiMix( bg, accent, 0.75 ) : wxNullColour );
     }
 
     wxSize text = textSize();

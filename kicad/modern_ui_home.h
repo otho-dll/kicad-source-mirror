@@ -17,14 +17,15 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef SOLIDCRAFT_HOME_H
-#define SOLIDCRAFT_HOME_H
+#ifndef MODERN_UI_HOME_H
+#define MODERN_UI_HOME_H
 
 #include <wx/panel.h>
 #include <wx/timer.h>
 
 class KICAD_MANAGER_FRAME;
-class SOLIDCRAFT_CARD;
+class MODERN_UI_CARD;
+class MODERN_UI_SCROLL_AREA;
 class TOOL_ACTION;
 class wxScrolledWindow;
 class wxSizer;
@@ -71,13 +72,14 @@ private:
     void     popupImportMenu( wxWindow* aButton );
 
     KICAD_MANAGER_FRAME* m_frame;
-    SOLIDCRAFT_CARD*     m_sideCard;
+    MODERN_UI_CARD*     m_sideCard;
+    MODERN_UI_SCROLL_AREA* m_sideArea;   ///< scrolled side menu (m_side)
     wxScrolledWindow*    m_side;
     wxScrolledWindow*    m_main;
-    SOLIDCRAFT_CARD*     m_recentCard;
+    MODERN_UI_CARD*     m_recentCard;
     wxSizer*             m_recentContent;
     wxString             m_signature;
     wxTimer              m_timer;
 };
 
-#endif // SOLIDCRAFT_HOME_H
+#endif // MODERN_UI_HOME_H

@@ -17,8 +17,8 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "solidcraft_controls.h"
-#include "solidcraft_widgets.h"
+#include "modern_ui_controls.h"
+#include "modern_ui_widgets.h"
 
 #include <eda_draw_frame.h>
 #include <id.h>
@@ -53,7 +53,7 @@ static bool isSupported( wxWindow* aWindow )
 }
 
 
-wxWindow* SolidCraftFindToolbarControl( KIWAY_PLAYER* aPlayer, int aId )
+wxWindow* ModernUiFindToolbarControl( KIWAY_PLAYER* aPlayer, int aId )
 {
     if( !aPlayer )
         return nullptr;
@@ -68,7 +68,7 @@ wxWindow* SolidCraftFindToolbarControl( KIWAY_PLAYER* aPlayer, int aId )
 }
 
 
-void SolidCraftUpdateControl( wxWindow* aControl )
+void ModernUiUpdateControl( wxWindow* aControl )
 {
     // The editor updates its (hidden) toolbar controls from its UI update handlers; the event
     // goes up to the editor frame (through the shell's event routing).
@@ -78,7 +78,7 @@ void SolidCraftUpdateControl( wxWindow* aControl )
 }
 
 
-void SolidCraftSelectControlItem( wxWindow* aControl, int aSelection )
+void ModernUiSelectControlItem( wxWindow* aControl, int aSelection )
 {
     wxEventType type = wxEVT_NULL;
 
@@ -154,7 +154,7 @@ CONTROL_MIRROR_PANEL::CONTROL_MIRROR_PANEL( wxWindow* aParent, int aRows,
         sizer->AddStretchSpacer();
 
         m_title = new wxStaticText( this, wxID_ANY, aTitle );
-        m_title->SetForegroundColour( SolidCraftMix( GetBackgroundColour(),
+        m_title->SetForegroundColour( ModernUiMix( GetBackgroundColour(),
                                                      GetForegroundColour(), 0.75 ) );
         sizer->Add( m_title, 0, wxALIGN_CENTER_HORIZONTAL | wxBOTTOM, FromDIP( 3 ) );
 
@@ -323,7 +323,7 @@ void CONTROL_MIRROR_PANEL::sync()
         wxWindow* src = controls[ii];
         wxWindow* copy = m_mirrors[ii].copy;
 
-        SolidCraftUpdateControl( src );
+        ModernUiUpdateControl( src );
 
         if( copy->IsThisEnabled() != src->IsThisEnabled() )
             copy->Enable( src->IsThisEnabled() );
@@ -410,14 +410,14 @@ void CONTROL_MIRROR_PANEL::onCopyEvent( wxCommandEvent& aEvent )
     if( !src )
         return;
 
-    SolidCraftSelectControlItem( src, aEvent.GetInt() );
+    ModernUiSelectControlItem( src, aEvent.GetInt() );
 }
 
 
 void CONTROL_MIRROR_PANEL::onPaint( wxPaintEvent& aEvent )
 {
     wxPaintDC dc( this );
-    wxColour  separator = SolidCraftMix( GetBackgroundColour(), GetForegroundColour(), 0.25 );
+    wxColour  separator = ModernUiMix( GetBackgroundColour(), GetForegroundColour(), 0.25 );
     int       margin = FromDIP( 6 );
 
     dc.SetPen( wxPen( separator ) );
@@ -529,7 +529,7 @@ void STATUS_INFO::onPaint( wxPaintEvent& aEvent )
     wxAutoBufferedPaintDC dc( this );
     wxColour              bg = GetBackgroundColour();    // the shell gives the status bar's
     wxColour              fg = GetForegroundColour();
-    wxColour              grey = SolidCraftMix( bg, fg, 0.6 );
+    wxColour              grey = ModernUiMix( bg, fg, 0.6 );
     wxSize                size = GetClientSize();
     int                   gap = FromDIP( 14 );
     int                   x = gap;

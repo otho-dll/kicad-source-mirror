@@ -60,7 +60,7 @@
 #include "pgm_kicad.h"
 #include "kicad_manager_frame.h"
 #include "kicad_shell.h"
-#include "solidcraft_theme.h"
+#include "modern_ui_theme.h"
 
 #include <kiplatform/app.h>
 #include <kiplatform/environment.h>
@@ -199,7 +199,7 @@ bool PGM_KICAD::OnPgmInit()
     if( KICAD_SHELL::IsEnabled() )
     {
         // The single-window UI is designed dark (its own colours)
-        SolidCraftEnableDarkMode();
+        ModernUiEnableDarkMode();
     }
     else if( const COMMON_SETTINGS* cfg = Pgm().GetCommonSettings() )
     {

@@ -17,7 +17,7 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "solidcraft_color_theme.h"
+#include "modern_ui_color_theme.h"
 
 #include <layer_ids.h>
 #include <settings/color_settings.h>
@@ -25,7 +25,7 @@
 #include <wx/colour.h>
 
 
-const wxString SOLIDCRAFT_KICAD_DEFAULT_THEME = wxS( "_builtin_kicad_default" );
+const wxString MODERN_UI_KICAD_DEFAULT_THEME = wxS( "_builtin_kicad_default" );
 
 
 namespace
@@ -58,10 +58,10 @@ KIGFX::COLOR4D colour( const wxString& aHex, double aAlpha = 1.0 )
  * colours.  Without parameters (as the built-in classic theme): never loaded from or saved to a
  * file, so reloading the settings doesn't reset the colours.
  */
-class SOLIDCRAFT_COLOR_THEME : public COLOR_SETTINGS
+class MODERN_UI_COLOR_THEME : public COLOR_SETTINGS
 {
 public:
-    explicit SOLIDCRAFT_COLOR_THEME( const wxString& aFilename ) :
+    explicit MODERN_UI_COLOR_THEME( const wxString& aFilename ) :
             COLOR_SETTINGS( aFilename )
     {
         SetReadOnly( true );
@@ -72,7 +72,7 @@ public:
 
         m_params.clear();
 
-        SetName( wxS( "SolidCraft Dracula" ) );
+        SetName( wxS( "Modern UI Dracula" ) );
         setSchematicColours();
         setBoardColours();
     }
@@ -187,7 +187,7 @@ private:
 } // namespace
 
 
-COLOR_SETTINGS* CreateSolidCraftColorTheme( const wxString& aFilename )
+COLOR_SETTINGS* CreateModernUiColorTheme( const wxString& aFilename )
 {
-    return new SOLIDCRAFT_COLOR_THEME( aFilename );
+    return new MODERN_UI_COLOR_THEME( aFilename );
 }

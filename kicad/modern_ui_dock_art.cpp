@@ -17,8 +17,8 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "solidcraft_dock_art.h"
-#include "solidcraft_widgets.h"
+#include "modern_ui_dock_art.h"
+#include "modern_ui_widgets.h"
 
 #include <algorithm>
 
@@ -27,20 +27,20 @@
 #include <wx/settings.h>
 
 
-SOLIDCRAFT_DOCK_ART::SOLIDCRAFT_DOCK_ART() :
+MODERN_UI_DOCK_ART::MODERN_UI_DOCK_ART() :
         WX_AUI_DOCK_ART()
 {
-    SetGapColour( SolidCraftBaseColour() );
+    SetGapColour( ModernUiBaseColour() );
 }
 
 
-void SOLIDCRAFT_DOCK_ART::SetCenterColour( const wxColour& aColour )
+void MODERN_UI_DOCK_ART::SetCenterColour( const wxColour& aColour )
 {
     m_centerColour = aColour;
 }
 
 
-void SOLIDCRAFT_DOCK_ART::SetGapColour( const wxColour& aColour )
+void MODERN_UI_DOCK_ART::SetGapColour( const wxColour& aColour )
 {
     m_gapColour = aColour;
     SetColour( wxAUI_DOCKART_BACKGROUND_COLOUR, aColour );
@@ -48,18 +48,19 @@ void SOLIDCRAFT_DOCK_ART::SetGapColour( const wxColour& aColour )
 }
 
 
-int SOLIDCRAFT_DOCK_ART::GetMetric( int aId )
+int MODERN_UI_DOCK_ART::GetMetric( int aId )
 {
     switch( aId )
     {
+    // The sash is the gap between two cards; the pane border is the frame of the card
     case wxAUI_DOCKART_SASH_SIZE:        return GAP;
-    case wxAUI_DOCKART_PANE_BORDER_SIZE: return GAP + FRAME;
+    case wxAUI_DOCKART_PANE_BORDER_SIZE: return FRAME;
     default:                             return WX_AUI_DOCK_ART::GetMetric( aId );
     }
 }
 
 
-int SOLIDCRAFT_DOCK_ART::GetMetricForWindow( int aId, wxWindow* aWindow )
+int MODERN_UI_DOCK_ART::GetMetricForWindow( int aId, wxWindow* aWindow )
 {
     switch( aId )
     {
@@ -73,7 +74,7 @@ int SOLIDCRAFT_DOCK_ART::GetMetricForWindow( int aId, wxWindow* aWindow )
 }
 
 
-void SOLIDCRAFT_DOCK_ART::DrawSash( wxDC& aDC, wxWindow* aWindow, int aOrientation,
+void MODERN_UI_DOCK_ART::DrawSash( wxDC& aDC, wxWindow* aWindow, int aOrientation,
                                    const wxRect& aRect )
 {
     aDC.SetPen( *wxTRANSPARENT_PEN );
@@ -82,7 +83,7 @@ void SOLIDCRAFT_DOCK_ART::DrawSash( wxDC& aDC, wxWindow* aWindow, int aOrientati
 }
 
 
-void SOLIDCRAFT_DOCK_ART::DrawBackground( wxDC& aDC, wxWindow* aWindow, int aOrientation,
+void MODERN_UI_DOCK_ART::DrawBackground( wxDC& aDC, wxWindow* aWindow, int aOrientation,
                                          const wxRect& aRect )
 {
     aDC.SetPen( *wxTRANSPARENT_PEN );
@@ -96,11 +97,11 @@ static wxColour cardColour( const wxAuiPaneInfo& aPane )
     if( aPane.window )
         return aPane.window->GetBackgroundColour();
 
-    return SolidCraftCardColour();
+    return ModernUiCardColour();
 }
 
 
-void SOLIDCRAFT_DOCK_ART::DrawCaption( wxDC& aDC, wxWindow* aWindow, const wxString& aText,
+void MODERN_UI_DOCK_ART::DrawCaption( wxDC& aDC, wxWindow* aWindow, const wxString& aText,
                                       const wxRect& aRect, wxAuiPaneInfo& aPane )
 {
     wxColour card = cardColour( aPane );
@@ -138,17 +139,17 @@ void SOLIDCRAFT_DOCK_ART::DrawCaption( wxDC& aDC, wxWindow* aWindow, const wxStr
 }
 
 
-void SOLIDCRAFT_DOCK_ART::DrawBorder( wxDC& aDC, wxWindow* aWindow, const wxRect& aRect,
+void MODERN_UI_DOCK_ART::DrawBorder( wxDC& aDC, wxWindow* aWindow, const wxRect& aRect,
                                      wxAuiPaneInfo& aPane )
 {
-    int gap = aWindow ? aWindow->FromDIP( GAP ) : GAP;
-    int border = aWindow ? aWindow->FromDIP( GAP + FRAME ) : GAP + FRAME;
-    int radius = aWindow ? SolidCraftCardRadius( aWindow ) : 8;
+    int border = aWindow ? aWindow->FromDIP( FRAME ) : FRAME;
+    int radius = aWindow ? ModernUiCardRadius( aWindow ) : 8;
 
     if( aRect.width <= 2 * border || aRect.height <= 2 * border )
         return;
 
-    wxRect card = wxRect( aRect ).Deflate( gap );
+    // The card fills the pane rectangle; the gaps are the sashes and the margin of the area
+    wxRect card = aRect;
     wxRect inner = wxRect( aRect ).Deflate( border );
 
     // The canvas: a card of its own background colour
@@ -158,6 +159,7 @@ void SOLIDCRAFT_DOCK_ART::DrawBorder( wxDC& aDC, wxWindow* aWindow, const wxRect
         colour = m_centerColour;
 
     // Only the border: the caption and the window are inside it
-    SolidCraftFillBetween( aDC, aRect, 0, card, radius, m_gapColour );
-    SolidCraftFillBetween( aDC, card, radius, inner, 0, colour );
+    ModernUiFillBetween( aDC, aRect, 0, card, radius, m_gapColour );
+    ModernUiFillBetween( aDC, card, radius, inner, 0, colour );
+    ModernUiDrawOutline( aDC, card, radius );
 }

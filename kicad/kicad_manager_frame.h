@@ -61,7 +61,7 @@ public:
     /// Single-window UI: the menu bar is not attached to the frame, the shell displays it.
     wxMenuBar* GetMenuBar() const override;
 
-    /// Single-window UI host; nullptr unless ADVANCED_CFG::m_SolidCraftUI is set.
+    /// Single-window UI host; nullptr unless ADVANCED_CFG::m_ModernUI is set.
     KICAD_SHELL* GetShell() const { return m_shell.get(); }
 
     void UnarchiveFiles();

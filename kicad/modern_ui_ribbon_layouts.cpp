@@ -18,12 +18,12 @@
  */
 
 /**
- * @file solidcraft_ribbon_layouts.cpp
+ * @file modern_ui_ribbon_layouts.cpp
  * Content of the ribbon of each workspace.  Actions are referenced by name (TOOL_ACTION::GetName())
  * because they are defined in the kifaces; unknown names are skipped.
  */
 
-#include "solidcraft_ribbon.h"
+#include "modern_ui_ribbon.h"
 #include "kicad_id.h"
 
 #include <id.h>
@@ -538,7 +538,7 @@ static void checkDuplicateActions()
         for( const auto& [action, n] : count )
         {
             if( n > 1 )
-                wxFAIL_MSG( wxString::Format( wxS( "SolidCraft UI: action %s is on %d buttons "
+                wxFAIL_MSG( wxString::Format( wxS( "Modern UI: action %s is on %d buttons "
                                                    "(frame type %d)" ),
                                               action, n, (int) frameType ) );
         }

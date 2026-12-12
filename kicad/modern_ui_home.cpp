@@ -17,9 +17,9 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "solidcraft_home.h"
-#include "solidcraft_widgets.h"
-#include "solidcraft_dock_art.h"
+#include "modern_ui_home.h"
+#include "modern_ui_widgets.h"
+#include "modern_ui_dock_art.h"
 #include "kicad_id.h"
 #include "kicad_manager_frame.h"
 #include "kicad_shell.h"
@@ -172,7 +172,7 @@ protected:
     virtual void draw( wxDC& aDC ) = 0;
 
     wxColour background() const { return GetParent()->GetBackgroundColour(); }
-    wxColour grey() const { return SolidCraftMix( background(), GetForegroundColour(), 0.55 ); }
+    wxColour grey() const { return ModernUiMix( background(), GetForegroundColour(), 0.55 ); }
 
     /// Fill of the item: \a aRatio of the text colour, more when hovered or pressed.
     wxColour fill( double aRatio ) const
@@ -182,7 +182,7 @@ protected:
         if( IsEnabled() )
             ratio += m_pressed ? 0.10 : m_hover ? 0.05 : 0.0;
 
-        return SolidCraftMix( background(), GetForegroundColour(), ratio );
+        return ModernUiMix( background(), GetForegroundColour(), ratio );
     }
 
     bool m_hover;
@@ -206,8 +206,20 @@ public:
 protected:
     wxSize DoGetBestSize() const override
     {
-        wxSize text = GetTextExtent( m_label );
-        return wxSize( text.x + FromDIP( 80 ), FromDIP( 30 ) );
+        // Bold: the selected item
+        wxFont bold = GetFont();
+        bold.MakeBold();
+
+        int labelWidth = 0;
+        int labelHeight = 0;
+        GetTextExtent( m_label, &labelWidth, &labelHeight, nullptr, nullptr, &bold );
+
+        int width = 2 * FromDIP( 12 ) + labelWidth;
+
+        if( !m_hotkey.IsEmpty() )
+            width += FromDIP( 24 ) + GetTextExtent( m_hotkey ).x;
+
+        return wxSize( width, FromDIP( 28 ) );
     }
 
     void draw( wxDC& aDC ) override
@@ -215,7 +227,7 @@ protected:
         wxRect rect = GetClientRect();
 
         if( m_selected || ( m_hover && IsEnabled() ) )
-            SolidCraftDrawRoundedRect( aDC, rect, FromDIP( 6 ), fill( m_selected ? 0.10 : 0.0 ) );
+            ModernUiDrawRoundedRect( aDC, rect, FromDIP( 6 ), fill( m_selected ? 0.10 : 0.0 ) );
 
         int pad = FromDIP( 12 );
 
@@ -266,18 +278,18 @@ protected:
     void draw( wxDC& aDC ) override
     {
         wxRect   rect = GetClientRect();
-        wxColour accent = SolidCraftAccentColour();
-        wxColour tile = SolidCraftCardColour();
+        wxColour accent = ModernUiAccentColour();
+        wxColour tile = ModernUiCardColour();
 
         if( m_hover || m_pressed )
-            tile = SolidCraftMix( tile, GetForegroundColour(), m_pressed ? 0.10 : 0.05 );
+            tile = ModernUiMix( tile, GetForegroundColour(), m_pressed ? 0.10 : 0.05 );
 
         if( m_primary )
-            tile = SolidCraftMix( tile, accent, 0.14 );
+            tile = ModernUiMix( tile, accent, 0.14 );
 
-        SolidCraftDrawRoundedRect( aDC, rect, FromDIP( 8 ), tile,
+        ModernUiDrawRoundedRect( aDC, rect, FromDIP( 8 ), tile,
                                    m_primary ? accent
-                                             : SolidCraftMix( tile, GetForegroundColour(), 0.08 ) );
+                                             : ModernUiMix( tile, GetForegroundColour(), 0.08 ) );
 
         int    pad = FromDIP( 18 );
         wxSize iconSize = m_icon.GetPreferredLogicalSizeFor( this );
@@ -335,7 +347,7 @@ protected:
         wxRect rect = GetClientRect();
 
         if( m_hover && IsEnabled() )
-            SolidCraftDrawRoundedRect( aDC, rect, FromDIP( 6 ), fill( 0.0 ) );
+            ModernUiDrawRoundedRect( aDC, rect, FromDIP( 6 ), fill( 0.0 ) );
 
         int            pad = FromDIP( 12 );
         wxBitmapBundle icon = KiBitmapBundleDef( BITMAPS::icon_kicad_24, 24 );
@@ -373,14 +385,14 @@ protected:
                       dateX, y );
 
         // State: a dot and "Open" (accent) for the open project, "Project" otherwise
-        wxColour dot = m_current ? SolidCraftAccentColour() : grey();
+        wxColour dot = m_current ? ModernUiAccentColour() : grey();
         int      radius = FromDIP( 3 );
 
         aDC.SetPen( *wxTRANSPARENT_PEN );
         aDC.SetBrush( wxBrush( dot ) );
         aDC.DrawCircle( stateX + radius, rect.height / 2, radius );
 
-        aDC.SetTextForeground( m_current ? SolidCraftAccentColour() : grey() );
+        aDC.SetTextForeground( m_current ? ModernUiAccentColour() : grey() );
         aDC.DrawText( m_current ? _( "Open" ) : _( "Project" ), stateX + 3 * radius + FromDIP( 4 ),
                       y );
     }
@@ -397,6 +409,7 @@ HOME_PANEL::HOME_PANEL( wxWindow* aParent, KICAD_MANAGER_FRAME* aFrame ) :
         wxPanel( aParent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxBORDER_NONE ),
         m_frame( aFrame ),
         m_sideCard( nullptr ),
+        m_sideArea( nullptr ),
         m_side( nullptr ),
         m_main( nullptr ),
         m_recentCard( nullptr ),
@@ -404,29 +417,25 @@ HOME_PANEL::HOME_PANEL( wxWindow* aParent, KICAD_MANAGER_FRAME* aFrame ) :
         m_timer( this )
 {
     // The cards on the window background, as the panes of the editors
-    SetBackgroundColour( SolidCraftBaseColour() );
+    SetBackgroundColour( ModernUiBaseColour() );
 
-    int gap = FromDIP( SOLIDCRAFT_DOCK_ART::GAP );
+    int gap = FromDIP( MODERN_UI_DOCK_ART::GAP );
 
     // Side menu: a card down the left side
-    m_sideCard = new SOLIDCRAFT_CARD( this, wxEmptyString, 8 );
-    m_side = new wxScrolledWindow( m_sideCard, wxID_ANY, wxDefaultPosition, wxDefaultSize,
-                                   wxVSCROLL | wxBORDER_NONE );
-    m_side->SetScrollRate( 0, FromDIP( 16 ) );
-    m_side->SetBackgroundColour( SolidCraftCardColour() );
-    m_side->SetSizer( new wxBoxSizer( wxVERTICAL ) );
-    m_sideCard->GetContentSizer()->Add( m_side, 1, wxEXPAND );
-    m_sideCard->SetMinSize( wxSize( FromDIP( 250 ), -1 ) );
+    m_sideCard = new MODERN_UI_CARD( this, wxEmptyString, 8 );
+    m_sideArea = new MODERN_UI_SCROLL_AREA( m_sideCard );
+    m_side = m_sideArea->GetTarget();
+    m_sideCard->GetContentSizer()->Add( m_sideArea, 1, wxEXPAND );
 
     // Start: title, the "New" tiles, the recent projects
     m_main = new wxScrolledWindow( this, wxID_ANY, wxDefaultPosition, wxDefaultSize,
                                    wxVSCROLL | wxBORDER_NONE );
     m_main->SetScrollRate( 0, FromDIP( 16 ) );
-    m_main->SetBackgroundColour( SolidCraftBaseColour() );
+    m_main->SetBackgroundColour( ModernUiBaseColour() );
 
     wxBoxSizer* main = new wxBoxSizer( wxVERTICAL );
     int         margin = FromDIP( 32 );
-    wxColour    grey = SolidCraftMix( SolidCraftBaseColour(), GetForegroundColour(), 0.55 );
+    wxColour    grey = ModernUiMix( ModernUiBaseColour(), GetForegroundColour(), 0.55 );
 
     auto heading =
             [&]( const wxString& aText, double aScale, int aTop )
@@ -485,7 +494,7 @@ HOME_PANEL::HOME_PANEL( wxWindow* aParent, KICAD_MANAGER_FRAME* aFrame ) :
 
     heading( _( "Recent" ), 1.2, FromDIP( 28 ) );
 
-    m_recentCard = new SOLIDCRAFT_CARD( m_main, wxEmptyString, 6 );
+    m_recentCard = new MODERN_UI_CARD( m_main, wxEmptyString, 6 );
     m_recentContent = m_recentCard->GetContentSizer();
     main->Add( m_recentCard, 0, wxEXPAND | wxTOP, FromDIP( 12 ) );
 
@@ -707,7 +716,7 @@ void HOME_PANEL::buildSide()
     wxSizer* sizer = m_side->GetSizer();
     sizer->Clear( true );
 
-    wxColour grey = SolidCraftMix( SolidCraftCardColour(), GetForegroundColour(), 0.55 );
+    wxColour grey = ModernUiMix( ModernUiCardColour(), GetForegroundColour(), 0.55 );
     int      small = FromDIP( 2 );
 
     // KiCad and its version
@@ -748,10 +757,10 @@ void HOME_PANEL::buildSide()
             {
                 wxPanel* line = new wxPanel( m_side, wxID_ANY, wxDefaultPosition,
                                              wxSize( -1, FromDIP( 1 ) ) );
-                line->SetBackgroundColour( SolidCraftMix( SolidCraftCardColour(),
+                line->SetBackgroundColour( ModernUiMix( ModernUiCardColour(),
                                                           GetForegroundColour(), 0.15 ) );
                 sizer->Add( line, 0, wxEXPAND | wxLEFT | wxRIGHT | wxTOP | wxBOTTOM,
-                            FromDIP( 10 ) );
+                            FromDIP( 7 ) );
             };
 
     // Back to the editor displayed before Home
@@ -818,8 +827,10 @@ void HOME_PANEL::buildSide()
 
     sizer->AddSpacer( FromDIP( 8 ) );
 
-    m_side->FitInside();
+    // As wide as the widest item, the scroll bar beside it
+    m_sideArea->ContentChanged();
     m_sideCard->Layout();
+    Layout();
 }
 
 

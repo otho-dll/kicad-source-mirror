@@ -17,15 +17,15 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef SOLIDCRAFT_THEME_H
-#define SOLIDCRAFT_THEME_H
+#ifndef MODERN_UI_THEME_H
+#define MODERN_UI_THEME_H
 
 #include <wx/colour.h>
 
 /**
  * Colours of the single-window UI: the "Dracula" palette.
  */
-namespace SOLIDCRAFT_COLOURS
+namespace MODERN_UI_COLOURS
 {
     const wxColour BACKGROUND( 0x19, 0x1a, 0x21 );   ///< around the cards
     const wxColour DARKER( 0x21, 0x22, 0x2c );       ///< inputs, lists
@@ -47,6 +47,6 @@ namespace SOLIDCRAFT_COLOURS
  * Turn on the dark mode of the application with the colours of the single-window UI (all
  * windows of the process, the editors included).
  */
-void SolidCraftEnableDarkMode();
+void ModernUiEnableDarkMode();
 
-#endif // SOLIDCRAFT_THEME_H
+#endif // MODERN_UI_THEME_H

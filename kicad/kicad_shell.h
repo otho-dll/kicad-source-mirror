@@ -34,8 +34,8 @@ class EDA_BASE_FRAME;
 class HOME_PANEL;
 class KICAD_MANAGER_FRAME;
 class SHELL_BUTTON;
-class SOLIDCRAFT_CARD;
-class SOLIDCRAFT_RIBBON;
+class MODERN_UI_CARD;
+class MODERN_UI_RIBBON;
 class wxCommandEvent;
 class wxBoxSizer;
 class wxEvent;
@@ -47,9 +47,9 @@ class wxTimer;
 
 
 /**
- * Single-window ("SolidCraft") UI hosted by the project manager frame.
+ * Single-window ("modern") UI hosted by the project manager frame.
  *
- * Enabled by ADVANCED_CFG::m_SolidCraftUI.  Adds a workspace bar (Home + Workspace switch)
+ * Enabled by ADVANCED_CFG::m_ModernUI.  Adds a workspace bar (Home + Workspace switch)
  * on top of the manager window and a book of editor pages.  "Home" shows the original
  * project manager content; a workspace shows the content of a hosted editor frame
  * (schematic, PCB, symbol editor, footprint editor, 3D viewer).
@@ -200,11 +200,11 @@ private:
     wxPanel*             m_workspaceBar;
     SHELL_BUTTON*        m_homeButton;
     SHELL_BUTTON*        m_workspaceButton;
-    SOLIDCRAFT_RIBBON*   m_ribbon;
-    SOLIDCRAFT_RIBBON*   m_quickBar;          ///< save, undo, redo
+    MODERN_UI_RIBBON*   m_ribbon;
+    MODERN_UI_RIBBON*   m_quickBar;          ///< save, undo, redo
     CONTROL_MIRROR_PANEL* m_settings;         ///< toolbar controls of the editor (ribbon group)
     HOME_PANEL*          m_home;
-    SOLIDCRAFT_CARD*     m_barCard;           ///< card of the menus, quick buttons and ribbon
+    MODERN_UI_CARD*     m_barCard;           ///< card of the menus, quick buttons and ribbon
     wxBoxSizer*          m_topRow;            ///< menus and quick buttons (hidden on Home)
     wxBoxSizer*          m_menuSizer;
     wxTimer*             m_colourTimer;       ///< follows the canvas colours

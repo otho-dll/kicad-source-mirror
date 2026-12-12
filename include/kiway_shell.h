@@ -26,9 +26,9 @@ class wxTopLevelWindow;
 class wxWindow;
 
 /**
- * The window hosting the editors in the single-window ("SolidCraft") UI.
+ * The window hosting the editors in the single-window ("modern") UI.
  *
- * When ADVANCED_CFG::m_SolidCraftUI is set, the project manager registers itself with
+ * When ADVANCED_CFG::m_ModernUI is set, the project manager registers itself with
  * KIWAY::SetShell().  The first time a KIWAY_PLAYER is shown it asks the shell whether it
  * should be hosted.  A hosted player stays alive as a hidden top level frame (it keeps its
  * tools, actions, settings and dialogs) but its content (canvas, toolbars, panes, status bar)

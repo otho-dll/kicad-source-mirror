@@ -17,7 +17,7 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "solidcraft_menus.h"
+#include "modern_ui_menus.h"
 
 #include <eda_base_frame.h>
 #include <tool/action_manager.h>
@@ -31,7 +31,7 @@
 #include <wx/window.h>
 
 
-std::set<int> SolidCraftLayoutIds( EDA_BASE_FRAME* aFrame, const RIBBON_LAYOUT_DEF* aLayout )
+std::set<int> ModernUiLayoutIds( EDA_BASE_FRAME* aFrame, const RIBBON_LAYOUT_DEF* aLayout )
 {
     std::set<int> ids;
 
@@ -63,14 +63,14 @@ std::set<int> SolidCraftLayoutIds( EDA_BASE_FRAME* aFrame, const RIBBON_LAYOUT_D
 }
 
 
-bool SolidCraftMenuHasItems( wxMenu* aMenu, const std::set<int>& aExclude )
+bool ModernUiMenuHasItems( wxMenu* aMenu, const std::set<int>& aExclude )
 {
     for( wxMenuItem* item : aMenu->GetMenuItems() )
     {
         if( item->IsSeparator() || aExclude.count( item->GetId() ) )
             continue;
 
-        if( !item->GetSubMenu() || SolidCraftMenuHasItems( item->GetSubMenu(), aExclude ) )
+        if( !item->GetSubMenu() || ModernUiMenuHasItems( item->GetSubMenu(), aExclude ) )
             return true;
     }
 
@@ -90,7 +90,7 @@ static void sendMenuEvent( EDA_BASE_FRAME* aFrame, wxEventType aType, int aId, w
 
 
 /// The copies don't send their events to the window showing them (whose handlers would apply to
-/// these ids): the selection is handled by SolidCraftPopupMenu(), the states are already set.
+/// these ids): the selection is handled by ModernUiPopupMenu(), the states are already set.
 static void isolate( wxMenu* aCopy )
 {
     aCopy->Bind( wxEVT_UPDATE_UI, []( wxUpdateUIEvent& ) {} );
@@ -138,7 +138,7 @@ static wxMenuItem* copyItem( wxMenu* aMenu, wxMenuItem* aItem, wxMenu* aSubMenu,
 }
 
 
-wxMenu* SolidCraftCopyMenu( wxMenu* aSource, EDA_BASE_FRAME* aFrame,
+wxMenu* ModernUiCopyMenu( wxMenu* aSource, EDA_BASE_FRAME* aFrame,
                             const std::set<int>& aExclude )
 {
     sendMenuEvent( aFrame, wxEVT_MENU_OPEN, 0, aSource );
@@ -162,7 +162,7 @@ wxMenu* SolidCraftCopyMenu( wxMenu* aSource, EDA_BASE_FRAME* aFrame,
 
         if( item->GetSubMenu() )
         {
-            subMenu = SolidCraftCopyMenu( item->GetSubMenu(), aFrame, aExclude );
+            subMenu = ModernUiCopyMenu( item->GetSubMenu(), aFrame, aExclude );
 
             if( !subMenu )
                 continue;
@@ -187,13 +187,13 @@ wxMenu* SolidCraftCopyMenu( wxMenu* aSource, EDA_BASE_FRAME* aFrame,
 }
 
 
-void SolidCraftAppendCopy( wxMenu* aMenu, wxMenuItem* aItem, EDA_BASE_FRAME* aFrame )
+void ModernUiAppendCopy( wxMenu* aMenu, wxMenuItem* aItem, EDA_BASE_FRAME* aFrame )
 {
     wxMenu* subMenu = nullptr;
 
     if( aItem->GetSubMenu() )
     {
-        subMenu = SolidCraftCopyMenu( aItem->GetSubMenu(), aFrame, {} );
+        subMenu = ModernUiCopyMenu( aItem->GetSubMenu(), aFrame, {} );
 
         if( !subMenu )
             return;
@@ -203,7 +203,7 @@ void SolidCraftAppendCopy( wxMenu* aMenu, wxMenuItem* aItem, EDA_BASE_FRAME* aFr
 }
 
 
-wxMenu* SolidCraftFindMenuOf( wxMenuBar* aMenuBar, int aId, wxMenuItem** aItem )
+wxMenu* ModernUiFindMenuOf( wxMenuBar* aMenuBar, int aId, wxMenuItem** aItem )
 {
     if( !aMenuBar )
         return nullptr;
@@ -218,7 +218,7 @@ wxMenu* SolidCraftFindMenuOf( wxMenuBar* aMenuBar, int aId, wxMenuItem** aItem )
 }
 
 
-int SolidCraftPopupMenu( wxWindow* aWindow, const wxPoint& aPos, wxMenu* aMenu )
+int ModernUiPopupMenu( wxWindow* aWindow, const wxPoint& aPos, wxMenu* aMenu )
 {
     std::unique_ptr<wxMenu> menu( aMenu );
     int                     selected = wxID_NONE;
@@ -248,10 +248,10 @@ int SolidCraftPopupMenu( wxWindow* aWindow, const wxPoint& aPos, wxMenu* aMenu )
 }
 
 
-void SolidCraftRunMenuItem( EDA_BASE_FRAME* aFrame, int aId )
+void ModernUiRunMenuItem( EDA_BASE_FRAME* aFrame, int aId )
 {
     wxMenuItem* item = nullptr;
-    wxMenu*     menu = SolidCraftFindMenuOf( aFrame->GetMenuBar(), aId, &item );
+    wxMenu*     menu = ModernUiFindMenuOf( aFrame->GetMenuBar(), aId, &item );
 
     if( !menu || !item )
         return;

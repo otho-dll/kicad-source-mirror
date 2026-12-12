@@ -17,7 +17,7 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "solidcraft_theme.h"
+#include "modern_ui_theme.h"
 
 #include <kiplatform/app.h>
 
@@ -30,12 +30,12 @@
 
 
 /// The system colours of the dark mode, in the Dracula palette
-class SOLIDCRAFT_DARK_MODE_SETTINGS : public wxDarkModeSettings
+class MODERN_UI_DARK_MODE_SETTINGS : public wxDarkModeSettings
 {
 public:
     wxColour GetColour( wxSystemColour aIndex ) override
     {
-        using namespace SOLIDCRAFT_COLOURS;
+        using namespace MODERN_UI_COLOURS;
 
         switch( aIndex )
         {
@@ -92,7 +92,7 @@ public:
 
     wxColour GetMenuColour( wxMenuColour aWhich ) override
     {
-        using namespace SOLIDCRAFT_COLOURS;
+        using namespace MODERN_UI_COLOURS;
 
         switch( aWhich )
         {
@@ -106,16 +106,16 @@ public:
 
     wxPen GetBorderPen() override
     {
-        return wxPen( SOLIDCRAFT_COLOURS::SELECTION );
+        return wxPen( MODERN_UI_COLOURS::SELECTION );
     }
 };
 #endif
 
 
-void SolidCraftEnableDarkMode()
+void ModernUiEnableDarkMode()
 {
 #if defined( __WXMSW__ ) && wxCHECK_VERSION( 3, 3, 0 )
-    wxTheApp->MSWEnableDarkMode( wxApp::DarkMode_Always, new SOLIDCRAFT_DARK_MODE_SETTINGS() );
+    wxTheApp->MSWEnableDarkMode( wxApp::DarkMode_Always, new MODERN_UI_DARK_MODE_SETTINGS() );
 #else
     KIPLATFORM::APP::EnableDarkMode( true );
 #endif

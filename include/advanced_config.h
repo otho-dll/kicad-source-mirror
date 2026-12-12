@@ -592,13 +592,13 @@ public:
     bool m_EnableLibDir;
 
     /**
-     * SolidCraft UI: single-window layout (editors hosted in the main KiCad window).
+     * Modern UI: single-window layout (editors hosted in the main KiCad window).
      *
-     * Setting name: "SolidCraftUI"
+     * Setting name: "ModernUI"
      * Valid values: 0 or 1
      * Default value: 0
      */
-    bool m_SolidCraftUI;
+    bool m_ModernUI;
 
     /**
      * Board object selection visibility limit.

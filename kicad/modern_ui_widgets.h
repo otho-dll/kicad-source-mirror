@@ -17,36 +17,47 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef SOLIDCRAFT_WIDGETS_H
-#define SOLIDCRAFT_WIDGETS_H
+#ifndef MODERN_UI_WIDGETS_H
+#define MODERN_UI_WIDGETS_H
 
 #include <wx/bmpbndl.h>
 #include <wx/colour.h>
 #include <wx/control.h>
 #include <wx/panel.h>
 
+#include <wx/scrolwin.h>
+
 class wxDC;
 class wxSizer;
 
 
+/// Space between the cards, and between the cards and the window edges, in DIP.
+const int MODERN_UI_GAP = 4;
+
 /// @return \a aBase moved towards \a aOther by \a aRatio (0..1).
-wxColour SolidCraftMix( const wxColour& aBase, const wxColour& aOther, double aRatio );
+wxColour ModernUiMix( const wxColour& aBase, const wxColour& aOther, double aRatio );
 
 /// @return the colour of the cards (docks) of the single-window UI: the default panel colour.
-wxColour SolidCraftCardColour();
+wxColour ModernUiCardColour();
 
 /// @return the colour of the window background between the cards (darker than the cards).
-wxColour SolidCraftBaseColour();
+wxColour ModernUiBaseColour();
 
 /// @return the accent colour (important buttons, the displayed workspace, checked items).
-wxColour SolidCraftAccentColour();
+wxColour ModernUiAccentColour();
+
+/// @return the colour of the subtle 1 px outline of the cards.
+wxColour ModernUiOutlineColour();
+
+/// Draw the 1 px outline of a card (\a aRect, rounded with \a aRadius) in the outline colour.
+void ModernUiDrawOutline( wxDC& aDC, const wxRect& aRect, double aRadius );
 
 /// Fill the area between \a aOuter and \a aInner (rounded with the given radii; 0: square).
-void SolidCraftFillBetween( wxDC& aDC, const wxRect& aOuter, double aOuterRadius,
+void ModernUiFillBetween( wxDC& aDC, const wxRect& aOuter, double aOuterRadius,
                             const wxRect& aInner, double aInnerRadius, const wxColour& aColour );
 
 /// @return the corner radius of the cards.
-int SolidCraftCardRadius( const wxWindow* aWindow );
+int ModernUiCardRadius( const wxWindow* aWindow );
 
 /**
  * Draw an anti-aliased rounded rectangle (wxGraphicsContext; a plain one if the DC doesn't
@@ -54,7 +65,7 @@ int SolidCraftCardRadius( const wxWindow* aWindow );
  *
  * @param aBorder the outline colour; invalid: none.
  */
-void SolidCraftDrawRoundedRect( wxDC& aDC, const wxRect& aRect, double aRadius,
+void ModernUiDrawRoundedRect( wxDC& aDC, const wxRect& aRect, double aRadius,
                                 const wxColour& aFill, const wxColour& aBorder = wxNullColour );
 
 
@@ -63,14 +74,14 @@ void SolidCraftDrawRoundedRect( wxDC& aDC, const wxRect& aRect, double aRadius,
  * (darker) background of its parent, with an optional title.  Add the content to
  * GetContentSizer(); children get the card colour.
  */
-class SOLIDCRAFT_CARD : public wxPanel
+class MODERN_UI_CARD : public wxPanel
 {
 public:
     /**
      * @param aTitle bold title at the top (empty: none).
      * @param aPadding space between the edge and the content, in DIP.
      */
-    SOLIDCRAFT_CARD( wxWindow* aParent, const wxString& aTitle = wxEmptyString,
+    MODERN_UI_CARD( wxWindow* aParent, const wxString& aTitle = wxEmptyString,
                      int aPadding = 14 );
 
     wxSizer* GetContentSizer() const { return m_content; }
@@ -81,6 +92,30 @@ private:
     void onPaint( wxPaintEvent& aEvent );
 
     wxSizer* m_content;
+};
+
+
+/**
+ * Vertically scrolled area with a thin scroll bar in the style of the cards.
+ *
+ * The native scroll bar (dark mode: black and wide, over the content) is kept, so the mouse
+ * wheel and the keyboard scroll as usual, but it is outside a clipping panel.  Add the content
+ * to GetTarget() (it has a vertical box sizer), then call ContentChanged().
+ */
+class MODERN_UI_SCROLL_AREA : public wxPanel
+{
+public:
+    MODERN_UI_SCROLL_AREA( wxWindow* aParent );
+
+    wxScrolledWindow* GetTarget() const { return m_target; }
+
+    /// Fit the scrolled size and the minimum width to the content, update the scroll bar.
+    void ContentChanged();
+
+private:
+    wxPanel*          m_clip;
+    wxScrolledWindow* m_target;
+    wxWindow*         m_bar;
 };
 
 
@@ -134,4 +169,4 @@ private:
     bool           m_pressed;
 };
 
-#endif // SOLIDCRAFT_WIDGETS_H
+#endif // MODERN_UI_WIDGETS_H

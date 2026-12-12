@@ -17,8 +17,8 @@
  * with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-#ifndef SOLIDCRAFT_COLOR_THEME_H
-#define SOLIDCRAFT_COLOR_THEME_H
+#ifndef MODERN_UI_COLOR_THEME_H
+#define MODERN_UI_COLOR_THEME_H
 
 #include <wx/string.h>
 
@@ -26,15 +26,15 @@ class COLOR_SETTINGS;
 
 /// File name under which the original "KiCad Default" theme stays available in the
 /// single-window UI (the Dracula theme takes the name of the default one).
-extern const wxString SOLIDCRAFT_KICAD_DEFAULT_THEME;
+extern const wxString MODERN_UI_KICAD_DEFAULT_THEME;
 
 /**
- * Create the built-in "SolidCraft Dracula" colour theme of the single-window UI (SolidCraftUI):
+ * Create the built-in "Modern UI Dracula" colour theme of the single-window UI (ModernUI):
  * the KiCad default colours with the Dracula palette for the canvas of the schematic and board
  * editors.  Read only and not backed by a file.
  *
  * @param aFilename the name it is registered under (the default theme's).
  */
-COLOR_SETTINGS* CreateSolidCraftColorTheme( const wxString& aFilename );
+COLOR_SETTINGS* CreateModernUiColorTheme( const wxString& aFilename );
 
-#endif // SOLIDCRAFT_COLOR_THEME_H
+#endif // MODERN_UI_COLOR_THEME_H
